@@ -478,7 +478,8 @@ export function earnedBadgeIds(map: TmxMap, now: number): BadgeId[] {
     ""
   ).toLowerCase()
 
-  if (uploaded < Date.UTC(2020, 7, 1)) ids.push("launchMonth")
+  if (uploaded >= TM2020_LAUNCH && uploaded < Date.UTC(2020, 7, 1))
+    ids.push("launchMonth")
   if (now - uploaded <= 30 * DAY_MS) ids.push("fresh")
   if (at > 0 && at < 10_000) ids.push("blink")
   if (at >= 300_000) ids.push("marathon")
