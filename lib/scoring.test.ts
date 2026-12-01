@@ -57,7 +57,7 @@ describe("format helpers", () => {
 })
 
 describe("categories", () => {
-  it("keeps every category within 0..100", () => {
+  it("keeps every category within 0..1000", () => {
     const categories = scoreCategories(
       makeMap({
         AwardCount: 1_000_000,
@@ -68,7 +68,9 @@ describe("categories", () => {
       }),
       now
     )
-    expect(categories.every((c) => c.points >= 0 && c.points <= 100)).toBe(true)
+    expect(categories.every((c) => c.points >= 0 && c.points <= 1000)).toBe(
+      true
+    )
   })
   it("scores duration at 40 seconds and grows for short and long maps", () => {
     expect(points(makeMap(), "duration")).toBe(0)
@@ -86,7 +88,7 @@ describe("categories", () => {
     expect(
       points(makeMap({ UploadedAt: "2020-01-01" }), "vintage")
     ).toBeGreaterThan(points(makeMap(), "vintage"))
-    expect(points(makeMap({ Difficulty: 3 }), "difficulty")).toBe(60)
+    expect(points(makeMap({ Difficulty: 3 }), "difficulty")).toBe(600)
     expect(points(makeMap({ OnlineWR: null }), "speedrun")).toBe(0)
   })
 })
@@ -158,6 +160,23 @@ describe("badges", () => {
     expect(has("palindrome", { MapId: 11 })).toBe(false)
     expect(has("milestone", { MapId: 19_999 })).toBe(false)
     expect(has("launchMonth", { UploadedAt: "2020-08-01" })).toBe(false)
+    expect(has("launchMonth", { UploadedAt: "2020-06-30" })).toBe(false)
+    expect(
+      has("kacky", { Tags: [{ Name: "kacky", TagId: 1, Color: "" }] })
+    ).toBe(true)
+  })
+  it("normalizes tag spaces and dashes for rarity", () => {
+    expect(
+      points(
+        makeMap({ Tags: [{ Name: "NoGrip", TagId: 1, Color: "" }] }),
+        "rarity"
+      )
+    ).toBe(
+      points(
+        makeMap({ Tags: [{ Name: "No Grip", TagId: 1, Color: "" }] }),
+        "rarity"
+      )
+    )
   })
 })
 
@@ -167,9 +186,9 @@ describe("score totals and medals", () => {
     expect(score.total).toBe(score.categoryTotal + score.badgeTotal)
   })
   it.each([
-    [999, null],
-    [1000, "bronze"],
-    [1800, "author"],
+    [9999, null],
+    [10000, "bronze"],
+    [18000, "author"],
   ] as const)("medal at %i", (total, id) => {
     expect(medalFor(total)?.id ?? null).toBe(id)
   })
