@@ -53,8 +53,8 @@ export function HowToPlayDialog() {
             don&apos;t like. It might get worse.
           </li>
           <li>
-            <strong>Daily</strong>: one roll per UTC day, and everyone gets the
-            same map. Share your result with friends.
+            <strong>Daily</strong>: one roll per UTC day, and everyone gets
+            their own random map. Share it and compare with friends.
           </li>
           <li>
             <strong>Free play</strong>: runs of {ROLLS_PER_RUN} fully random

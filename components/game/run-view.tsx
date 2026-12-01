@@ -21,7 +21,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { RollResult } from "@/components/game/roll-result"
-import { ShareButtons } from "@/components/game/share-buttons"
+import { ShareButton } from "@/components/game/share-button"
 
 export interface Roll {
   map: TmxMap
@@ -119,10 +119,10 @@ export function RunView({
         {finished ? (
           <>
             {finishedActions}
-            <ShareButtons
-              getText={(discord) =>
+            <ShareButton
+              getText={() =>
                 shareText(
-                  discord ? `**${shareTitle}**` : shareTitle,
+                  shareTitle,
                   rolls.map((r) => r.score)
                 )
               }

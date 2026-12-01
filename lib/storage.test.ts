@@ -6,6 +6,10 @@ import {
   type Stats,
 } from "@/lib/storage"
 
+import type { TmxMap } from "@/lib/tmx"
+
+const map = { MapId: 1 } as TmxMap
+
 const stats = (daily: Stats["daily"] = {}): Stats => ({
   runs: 0,
   best: 0,
@@ -19,8 +23,8 @@ describe("storage helpers", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-30": { total: 1 },
-          "2026-12-01": { total: 1 },
+          "2026-11-30": { total: 1, map },
+          "2026-12-01": { total: 1, map },
         }),
         "2026-12-01"
       )
@@ -28,8 +32,8 @@ describe("storage helpers", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-29": { total: 1 },
-          "2026-11-30": { total: 1 },
+          "2026-11-29": { total: 1, map },
+          "2026-11-30": { total: 1, map },
         }),
         "2026-12-01"
       )
@@ -37,8 +41,8 @@ describe("storage helpers", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-29": { total: 1 },
-          "2026-11-27": { total: 1 },
+          "2026-11-29": { total: 1, map },
+          "2026-11-27": { total: 1, map },
         }),
         "2026-12-01"
       )

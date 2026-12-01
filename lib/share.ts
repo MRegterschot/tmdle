@@ -41,23 +41,16 @@ interface DailyShare {
   number: number
   score: ScoredMap
   mapName: string
-  discord?: boolean
 }
 
-// Daily result; the Discord version uses markdown.
-export function dailyShareText({
-  number,
-  score,
-  mapName,
-  discord,
-}: DailyShare) {
+// Daily result text for sharing.
+export function dailyShareText({ number, score, mapName }: DailyShare) {
   const medal = medalFor(score.total, 1)
   const medalText = medal ? `${medal.emoji} ${medal.name}` : "🏁 No medal"
   const badges = score.badges.map((b) => `${b.emoji} ${b.name}`).join(", ")
-  const bold = (s: string) => (discord ? `**${s}**` : s)
   return [
-    `${bold(`TMdle Daily #${number}`)} · ${medalText}`,
-    `${bold(fmt(score.total))} points`,
+    `TMdle Daily #${number} · ${medalText}`,
+    `${fmt(score.total)} points`,
     `🗺️ ${mapName}`,
     categoryGrid(score),
     badges && `🏅 ${badges}`,

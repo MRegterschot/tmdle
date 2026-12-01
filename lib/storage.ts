@@ -1,4 +1,5 @@
 import type { ScoredMap } from "@/lib/scoring"
+import type { TmxMap } from "@/lib/tmx"
 
 export interface Stats {
   runs: number
@@ -11,6 +12,8 @@ export interface Stats {
 
 export interface DailyResult {
   total: number
+  // The player's own map for that day, so revisits show the same result
+  map: TmxMap
 }
 
 // v2: points were scaled x10, so v1 bests are not comparable.

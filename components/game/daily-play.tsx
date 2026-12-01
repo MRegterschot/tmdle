@@ -19,14 +19,14 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { toast } from "@/components/ui/toaster"
 import { RollResult } from "@/components/game/roll-result"
-import { ShareButtons } from "@/components/game/share-buttons"
+import { ShareButton } from "@/components/game/share-button"
 import { SlotMachine, type SlotFrame } from "@/components/game/slot-machine"
 import { toastFetchError, useStats } from "@/components/game/use-stats"
 
+// Shared per date: the number and the decoy maps for the spin. The rolled map is per player.
 interface Daily {
   date: string
   number: number
-  map: TmxMap
   decoys: SlotFrame[]
 }
 
@@ -78,12 +78,13 @@ export function DailyPlay() {
   const [attempt, setAttempt] = useState(0)
   const [phase, setPhase] = useState<Phase>("idle")
   const [frames, setFrames] = useState<SlotFrame[]>([])
+  const [rolled, setRolled] = useState<TmxMap | null>(null)
   const freshBadges = useRef<string[]>([])
 
   useEffect(() => {
     let cancelled = false
     // v: bump when the payload shape changes, so cached old responses aren't reused
-    fetch(`/api/daily?date=${utcDate()}&v=2`)
+    fetch(`/api/daily?date=${utcDate()}&v=3`)
       .then(async (res) => {
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? "Couldn't load the daily")
@@ -93,7 +94,6 @@ export function DailyPlay() {
         for (const d of data.decoys as SlotFrame[]) {
           if (d.HasThumbnail) new window.Image().src = thumbnailUrl(d.MapId)
         }
-        new window.Image().src = thumbnailUrl(data.map.MapId)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e))
@@ -103,14 +103,19 @@ export function DailyPlay() {
     }
   }, [attempt])
 
-  // Score as of noon UTC on the daily's date, so everyone gets identical points.
+  const played = daily ? stats.daily[daily.date] : undefined
+  const map = rolled ?? played?.map ?? null
+
+  // Score as of noon UTC on the daily's date, so a revisit later shows the same points.
   const score = useMemo(
     () =>
-      daily ? scoreMap(daily.map, Date.parse(daily.date + "T12:00:00Z")) : null,
-    [daily]
+      daily && map
+        ? scoreMap(map, Date.parse(daily.date + "T12:00:00Z"))
+        : null,
+    [daily, map]
   )
 
-  if (!daily || !score) {
+  if (!daily) {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground">
@@ -138,33 +143,48 @@ export function DailyPlay() {
     )
   }
 
-  const played = stats.daily[daily.date]
   const streak = dailyStreak(stats, daily.date)
   const bestDaily = Math.max(
     0,
     ...Object.values(stats.daily).map((d) => d.total)
   )
-  const medal = medalFor(score.total, 1)
-
-  const roll = () => {
-    if (!daily.decoys.length) toastFetchError(new Error("No decoys loaded"))
-    const pool = [...daily.decoys].sort(() => Math.random() - 0.5)
+  // Each player gets their own random map, once per UTC day.
+  const roll = async () => {
+    if (statsStore.getSnapshot().daily[daily.date]) return
+    let next: TmxMap
+    try {
+      const res = await fetch("/api/roll", { cache: "no-store" })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Roll failed")
+      next = data
+    } catch (error) {
+      toastFetchError(error)
+      return
+    }
+    const nextScore = scoreMap(next, Date.parse(daily.date + "T12:00:00Z"))
+    const pool = [...daily.decoys]
+      .filter((d) => d.MapId !== next.MapId)
+      .sort(() => Math.random() - 0.5)
     const spin = Array.from(
       { length: SPIN_FRAMES - 1 },
       (_, i) => pool[i % Math.max(pool.length, 1)]
     ).filter(Boolean)
-    setFrames([...spin, daily.map])
+    setFrames([...spin, next])
 
-    // Save straight away so a refresh mid-animation can't lose the result
-    const { stats: next, fresh } = collectBadges(
+    // Save straight away so a refresh mid-animation can't reroll
+    const { stats: updated, fresh } = collectBadges(
       statsStore.getSnapshot(),
-      score
+      nextScore
     )
     freshBadges.current = fresh
     saveStats({
-      ...next,
-      daily: { ...next.daily, [daily.date]: { total: score.total } },
+      ...updated,
+      daily: {
+        ...updated.daily,
+        [daily.date]: { total: nextScore.total, map: next },
+      },
     })
+    setRolled(next)
     setPhase("spinning")
   }
 
@@ -182,7 +202,7 @@ export function DailyPlay() {
     return <SlotMachine frames={frames} onDone={() => setPhase("revealing")} />
   }
 
-  if (phase === "idle" && !played) {
+  if (!map || !score) {
     return (
       <Card className="relative overflow-hidden">
         <div
@@ -198,8 +218,8 @@ export function DailyPlay() {
               Today&apos;s map is waiting
             </h2>
             <p className="max-w-sm text-sm text-balance text-muted-foreground">
-              One roll. The same map for everyone. No restarts, so make it
-              count.
+              One roll per day, and everyone gets their own random map. No
+              restarts, so make it count.
             </p>
           </div>
           <Button size="lg" className="h-12 px-8 text-base" onClick={roll}>
@@ -216,7 +236,8 @@ export function DailyPlay() {
     )
   }
 
-  const showSummary = phase === "revealed" || (phase === "idle" && played)
+  const medal = medalFor(score.total, 1)
+  const showSummary = phase === "revealed" || phase === "idle"
 
   return (
     <div className="flex flex-col gap-6">
@@ -248,15 +269,12 @@ export function DailyPlay() {
               {categoryGrid(score)}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <ShareButtons
-                getText={(discord) =>
+              <ShareButton
+                getText={() =>
                   dailyShareText({
                     number: daily.number,
                     score,
-                    mapName: stripTmFormat(
-                      daily.map.GbxMapName || daily.map.Name
-                    ),
-                    discord,
+                    mapName: stripTmFormat(map.GbxMapName || map.Name),
                   })
                 }
               />
@@ -277,7 +295,7 @@ export function DailyPlay() {
       )}
 
       <RollResult
-        map={daily.map}
+        map={map}
         score={score}
         stagger={phase === "revealing" ? REVEAL_STEP_MS : undefined}
         onRevealed={revealed}

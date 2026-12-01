@@ -13,7 +13,6 @@ type Decoy = Pick<TmxMap, "MapId" | "Name" | "GbxMapName" | "HasThumbnail">
 interface DailyPayload {
   date: string
   number: number
-  map: TmxMap
   decoys: Decoy[]
 }
 
@@ -30,9 +29,10 @@ export async function GET(request: NextRequest) {
   try {
     let payload = cache.get(date)
     if (!payload) {
-      const [map, ...rest] = await fetchMapsByIds(candidateIds(date))
-      if (!map) throw new Error("No map found for this daily")
-      const decoys = rest
+      // Decoys for the roll animation; each player's actual map comes from /api/roll
+      const maps = await fetchMapsByIds(candidateIds(date))
+      if (!maps.length) throw new Error("No maps found for this daily")
+      const decoys = maps
         .slice(0, DAILY_DECOYS)
         .map(({ MapId, Name, GbxMapName, HasThumbnail }) => ({
           MapId,
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
           GbxMapName,
           HasThumbnail,
         }))
-      payload = { date, number: dailyNumber(date), map, decoys }
+      payload = { date, number: dailyNumber(date), decoys }
       cache.set(date, payload)
     }
     return Response.json(payload, {
