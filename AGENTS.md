@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## UI SDK
+
+UI components are built on UI SDK (`@ui-sdk/react` + `@ui-sdk/core`), headless behaviors styled with Tailwind and the shadcn theme tokens in `app/globals.css`. Before using it, read `node_modules/@ui-sdk/react/docs/llms.txt` and the page of each component you use (`node_modules/@ui-sdk/react/docs/components/<name>.md`). Our styled wrappers live in `components/ui/`.
