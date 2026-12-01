@@ -119,6 +119,12 @@ const TAG_WEIGHTS: Record<string, number> = {
 }
 const DEFAULT_TAG_WEIGHT = 15
 
+// TMX spells tags inconsistently ("No Grip" vs "NoGrip"), so compare normalized names.
+const normTag = (name: string) => name.replace(/[\s-]/g, "").toLowerCase()
+const NORM_TAG_WEIGHTS = Object.fromEntries(
+  Object.entries(TAG_WEIGHTS).map(([k, v]) => [normTag(k), v])
+)
+
 const clamp = (n: number) => Math.max(0, Math.min(CATEGORY_MAX, Math.round(n)))
 
 export function formatTime(ms: number): string {
@@ -149,7 +155,7 @@ export function scoreCategories(map: TmxMap, now: number): CategoryResult[] {
   const wr = map.OnlineWR?.RecordTime
   const tags = map.Tags ?? []
   const tagPoints = tags.reduce(
-    (sum, t) => sum + (TAG_WEIGHTS[t.Name] ?? DEFAULT_TAG_WEIGHT),
+    (sum, t) => sum + (NORM_TAG_WEIGHTS[normTag(t.Name)] ?? DEFAULT_TAG_WEIGHT),
     0
   )
 
@@ -461,7 +467,7 @@ export function earnedBadgeIds(map: TmxMap, now: number): BadgeId[] {
   const uploaded = Date.parse(map.UploadedAt + "Z")
   const at = authorTime(map)
   const wr = map.OnlineWR?.RecordTime
-  const tagNames = new Set((map.Tags ?? []).map((t) => t.Name))
+  const tagNames = new Set((map.Tags ?? []).map((t) => normTag(t.Name)))
   const idStr = String(map.MapId)
   const authorNames = new Set(
     map.Authors?.map((a) => a.User.Name.toLowerCase())
@@ -491,9 +497,9 @@ export function earnedBadgeIds(map: TmxMap, now: number): BadgeId[] {
   if (countFormatCodes(map.GbxMapName ?? "") >= 6) ids.push("rainbow")
   if ((map.EmbeddedObjectsCount ?? 0) >= 100) ids.push("hoarder")
   if (tagNames.size >= 4) ids.push("tagSoup")
-  if (tagNames.has("Kacky")) ids.push("kacky")
-  if (tagNames.has("LOL")) ids.push("lol")
-  if (tagNames.has("RPG") || tagNames.has("RPG-Immersive")) ids.push("rpg")
+  if (tagNames.has("kacky")) ids.push("kacky")
+  if (tagNames.has("lol")) ids.push("lol")
+  if (tagNames.has("rpg") || tagNames.has("rpgimmersive")) ids.push("rpg")
   if (idStr.length > 2 && idStr === [...idStr].reverse().join(""))
     ids.push("palindrome")
   if (idStr.includes("69") || idStr.includes("420")) ids.push("nice")
