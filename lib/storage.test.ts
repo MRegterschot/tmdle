@@ -3,7 +3,6 @@ import {
   collectBadges,
   dailyStreak,
   finishRun,
-  nextDailyIndex,
   type Stats,
 } from "@/lib/storage"
 
@@ -16,22 +15,12 @@ const stats = (daily: Stats["daily"] = {}): Stats => ({
 const score = { badges: [{ id: "first" }] } as never
 
 describe("storage helpers", () => {
-  it("tracks the next daily map through rolls and restart", () => {
-    expect(nextDailyIndex({ slots: [], restarts: 1, finished: false })).toBe(0)
-    expect(
-      nextDailyIndex({ slots: [0, 1], restarts: 1, finished: false })
-    ).toBe(2)
-    expect(
-      nextDailyIndex({ slots: [0, 1], restarts: 0, finished: false })
-    ).toBe(3)
-  })
-
   it("counts finished daily streaks and breaks on gaps", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-30": { slots: [], restarts: 1, finished: true },
-          "2026-12-01": { slots: [], restarts: 1, finished: true },
+          "2026-11-30": { total: 1 },
+          "2026-12-01": { total: 1 },
         }),
         "2026-12-01"
       )
@@ -39,8 +28,8 @@ describe("storage helpers", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-29": { slots: [], restarts: 1, finished: true },
-          "2026-11-30": { slots: [], restarts: 1, finished: true },
+          "2026-11-29": { total: 1 },
+          "2026-11-30": { total: 1 },
         }),
         "2026-12-01"
       )
@@ -48,8 +37,8 @@ describe("storage helpers", () => {
     expect(
       dailyStreak(
         stats({
-          "2026-11-29": { slots: [], restarts: 1, finished: true },
-          "2026-11-27": { slots: [], restarts: 1, finished: true },
+          "2026-11-29": { total: 1 },
+          "2026-11-27": { total: 1 },
         }),
         "2026-12-01"
       )

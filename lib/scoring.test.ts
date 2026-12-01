@@ -192,4 +192,11 @@ describe("score totals and medals", () => {
   ] as const)("medal at %i", (total, id) => {
     expect(medalFor(total)?.id ?? null).toBe(id)
   })
+  it.each([
+    [1999, null],
+    [2000, "bronze"],
+    [3600, "author"],
+  ] as const)("single-roll medal at %i", (total, id) => {
+    expect(medalFor(total, 1)?.id ?? null).toBe(id)
+  })
 })
