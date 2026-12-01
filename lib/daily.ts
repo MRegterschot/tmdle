@@ -1,8 +1,8 @@
 // Deterministic daily map selection: same date -> same candidate map IDs for everyone.
 
 export const DAILY_EPOCH = "2026-12-01"
-// Maps in a daily: one per roll plus one spare for the restart.
-export const DAILY_MAP_COUNT = 6
+// Other existing maps from the draw, shown spinning by in the roll animation.
+export const DAILY_DECOYS = 14
 export const DAILY_CANDIDATES = 40
 
 // Highest TMX map ID known on the epoch, and a conservative upload rate (real rate is ~200/day).

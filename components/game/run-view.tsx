@@ -1,6 +1,6 @@
 "use client"
 
-import { DicesIcon, FlagIcon, RotateCcwIcon, ShareIcon } from "lucide-react"
+import { DicesIcon, FlagIcon, RotateCcwIcon } from "lucide-react"
 
 import { ROLLS_PER_RUN, medalFor, type ScoredMap } from "@/lib/scoring"
 import type { TmxMap } from "@/lib/tmx"
@@ -15,13 +15,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { toast } from "@/components/ui/toaster"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { RollResult } from "@/components/game/roll-result"
+import { ShareButtons } from "@/components/game/share-buttons"
 
 export interface Roll {
   map: TmxMap
@@ -60,19 +60,6 @@ export function RunView({
   const current = rolls.at(-1)
   const runTotal = rolls.reduce((s, r) => s + r.score.total, 0)
   const medal = medalFor(runTotal)
-
-  const share = async () => {
-    const text = shareText(
-      shareTitle,
-      rolls.map((r) => r.score)
-    )
-    try {
-      await navigator.clipboard.writeText(text)
-      toast("Copied to clipboard", { description: text })
-    } catch {
-      toast("Couldn't copy", { description: text })
-    }
-  }
 
   return (
     <>
@@ -132,9 +119,14 @@ export function RunView({
         {finished ? (
           <>
             {finishedActions}
-            <Button size="lg" variant="outline" onClick={share}>
-              <ShareIcon aria-hidden="true" /> Share
-            </Button>
+            <ShareButtons
+              getText={(discord) =>
+                shareText(
+                  discord ? `**${shareTitle}**` : shareTitle,
+                  rolls.map((r) => r.score)
+                )
+              }
+            />
           </>
         ) : rolls.length === ROLLS_PER_RUN ? (
           <Button size="lg" onClick={onFinish}>
@@ -162,7 +154,7 @@ export function RunView({
 
       {finished && (
         <Card className="animate-in border-primary/40 text-center fade-in-0 zoom-in-95">
-          <CardHeader>
+          <CardHeader className="items-center gap-2 pb-2">
             <div className="text-5xl" aria-hidden="true">
               {medal?.emoji ?? "🏁"}
             </div>
@@ -174,17 +166,21 @@ export function RunView({
               {summaryNote ? ` · ${summaryNote}` : ""}
             </CardDescription>
           </CardHeader>
-          <CardContent className="text-3xl tracking-widest">
+          <CardContent className="pt-3 pb-7 text-3xl tracking-widest">
             {rolls.map((r) => square(r.score.total)).join("")}
           </CardContent>
         </Card>
       )}
 
       {current ? (
-        <RollResult key={`${current.map.MapId}-${rolls.length}`} {...current} />
+        <RollResult
+          key={`${current.map.MapId}-${rolls.length}`}
+          {...current}
+          stagger={120}
+        />
       ) : (
         <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-20 text-center text-muted-foreground">
             <DicesIcon className="size-10" aria-hidden="true" />
             <p className="max-w-sm text-sm">{emptyText}</p>
           </CardContent>

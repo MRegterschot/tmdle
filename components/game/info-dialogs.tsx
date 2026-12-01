@@ -26,15 +26,17 @@ export function HowToPlayDialog() {
   return (
     <Dialog>
       <DialogTrigger
+        aria-label="How to play"
         className={buttonVariants({ variant: "ghost", size: "sm" })}
       >
-        <BookOpenIcon aria-hidden="true" /> How to play
+        <BookOpenIcon aria-hidden="true" />
+        <span className="hidden sm:inline">How to play</span>
       </DialogTrigger>
       <DialogContent>
         <DialogTitle>How to play</DialogTitle>
         <DialogDescription>
-          Roll {ROLLS_PER_RUN} random maps from Trackmania Exchange and score as
-          many points as you can.
+          Roll random maps from Trackmania Exchange and score as many points as
+          you can.
         </DialogDescription>
         <ul className="mt-4 flex list-disc flex-col gap-2 pl-5 text-sm">
           <li>
@@ -51,13 +53,12 @@ export function HowToPlayDialog() {
             don&apos;t like. It might get worse.
           </li>
           <li>
-            <strong>Daily</strong>: everyone gets the same maps, including the
-            same spare map for the restart. One attempt per UTC day, so choose
-            wisely when to restart.
+            <strong>Daily</strong>: one roll per UTC day, and everyone gets the
+            same map. Share your result with friends.
           </li>
           <li>
-            <strong>Free play</strong>: fully random maps, as many runs as you
-            like.
+            <strong>Free play</strong>: runs of {ROLLS_PER_RUN} fully random
+            maps with one Restart, as many as you like.
           </li>
           <li>Your run total earns a medal:</li>
         </ul>
@@ -89,9 +90,11 @@ export function CollectionDialog({ stats }: { stats: Stats }) {
   return (
     <Dialog>
       <DialogTrigger
+        aria-label={`Collection, ${unlocked} of ${ALL_BADGES.length} badges`}
         className={buttonVariants({ variant: "ghost", size: "sm" })}
       >
-        <TrophyIcon aria-hidden="true" /> Collection
+        <TrophyIcon aria-hidden="true" />
+        <span className="hidden sm:inline">Collection</span>
         <span className="text-muted-foreground tabular-nums">
           {unlocked}/{ALL_BADGES.length}
         </span>

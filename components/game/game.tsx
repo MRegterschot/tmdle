@@ -22,20 +22,20 @@ export function Game() {
   const [mode, setMode] = useState<Mode>("daily")
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
-      <header className="flex flex-wrap items-center gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-12">
+      <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <div className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
             <FlagIcon className="size-5" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-xl font-black tracking-tight">TMdle</h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="hidden text-xs text-muted-foreground sm:block">
               Roll random Trackmania maps for points
             </p>
           </div>
         </div>
-        <nav className="ml-auto flex items-center gap-1">
+        <nav className="flex items-center gap-1">
           <HowToPlayDialog />
           <CollectionDialog stats={stats} />
         </nav>
@@ -56,10 +56,10 @@ export function Game() {
       </SegmentedControl>
 
       {/* Keep both mounted so switching modes doesn't lose a free play run */}
-      <div hidden={mode !== "daily"} className="flex flex-col gap-6">
+      <div hidden={mode !== "daily"} className="flex flex-col gap-6 sm:gap-8">
         <DailyPlay />
       </div>
-      <div hidden={mode !== "free"} className="flex flex-col gap-6">
+      <div hidden={mode !== "free"} className="flex flex-col gap-6 sm:gap-8">
         <FreePlay />
       </div>
     </div>

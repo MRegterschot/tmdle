@@ -535,6 +535,7 @@ export const MEDALS = [
   { id: "bronze", name: "Bronze", emoji: "🥉", min: 10_000 },
 ] as const
 
-export function medalFor(total: number) {
-  return MEDALS.find((m) => total >= m.min) ?? null
+// Thresholds are for a full run; they scale down for fewer rolls (a daily is one roll).
+export function medalFor(total: number, rolls = ROLLS_PER_RUN) {
+  return MEDALS.find((m) => total >= (m.min * rolls) / ROLLS_PER_RUN) ?? null
 }

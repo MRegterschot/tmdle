@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server"
 
 import {
-  DAILY_MAP_COUNT,
+  DAILY_DECOYS,
   candidateIds,
   dailyNumber,
   isValidDate,
@@ -9,8 +9,16 @@ import {
 } from "@/lib/daily"
 import { fetchMapsByIds, type TmxMap } from "@/lib/tmx"
 
+type Decoy = Pick<TmxMap, "MapId" | "Name" | "GbxMapName" | "HasThumbnail">
+interface DailyPayload {
+  date: string
+  number: number
+  map: TmxMap
+  decoys: Decoy[]
+}
+
 // Past dailies never change, so keep them in memory per server instance.
-const cache = new Map<string, TmxMap[]>()
+const cache = new Map<string, DailyPayload>()
 
 export async function GET(request: NextRequest) {
   const date = request.nextUrl.searchParams.get("date") ?? utcDate()
@@ -20,20 +28,24 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    let maps = cache.get(date)
-    if (!maps) {
-      maps = (await fetchMapsByIds(candidateIds(date))).slice(
-        0,
-        DAILY_MAP_COUNT
-      )
-      if (maps.length < DAILY_MAP_COUNT)
-        throw new Error("Not enough maps for this daily")
-      cache.set(date, maps)
+    let payload = cache.get(date)
+    if (!payload) {
+      const [map, ...rest] = await fetchMapsByIds(candidateIds(date))
+      if (!map) throw new Error("No map found for this daily")
+      const decoys = rest
+        .slice(0, DAILY_DECOYS)
+        .map(({ MapId, Name, GbxMapName, HasThumbnail }) => ({
+          MapId,
+          Name,
+          GbxMapName,
+          HasThumbnail,
+        }))
+      payload = { date, number: dailyNumber(date), map, decoys }
+      cache.set(date, payload)
     }
-    return Response.json(
-      { date, number: dailyNumber(date), maps },
-      { headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" } }
-    )
+    return Response.json(payload, {
+      headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error"
     return Response.json({ error: message }, { status: 502 })
