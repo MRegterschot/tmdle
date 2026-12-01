@@ -45,7 +45,9 @@ export function RollResult({ map, score }: { map: TmxMap; score: ScoredMap }) {
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-4xl font-black tabular-nums">{total}</div>
+            <div className="text-4xl font-black tabular-nums">
+              {total.toLocaleString("en")}
+            </div>
             <div className="text-xs tracking-widest text-white/70 uppercase">
               points
             </div>
@@ -96,7 +98,9 @@ export function RollResult({ map, score }: { map: TmxMap; score: ScoredMap }) {
                 }
                 showValue
                 format={{ style: "decimal" }}
-                indicatorClassName={c.points >= 75 ? "bg-amber-500" : undefined}
+                indicatorClassName={
+                  c.points >= 750 ? "bg-amber-500" : undefined
+                }
               />
               <p
                 className="truncate text-xs text-muted-foreground"
@@ -112,7 +116,9 @@ export function RollResult({ map, score }: { map: TmxMap; score: ScoredMap }) {
           <h3 className="text-sm font-medium">
             Badges{" "}
             <span className="text-muted-foreground">
-              {score.badges.length ? `+${score.badgeTotal}` : "none this time"}
+              {score.badges.length
+                ? `+${score.badgeTotal.toLocaleString("en")}`
+                : "none this time"}
             </span>
           </h3>
           {score.badges.length > 0 && (

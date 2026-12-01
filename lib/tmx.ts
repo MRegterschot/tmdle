@@ -67,19 +67,29 @@ export interface TmxMap {
 export const mapUrl = (id: number) => `${TMX_BASE}/maps/${id}`
 export const thumbnailUrl = (id: number) => `${TMX_BASE}/mapthumb/${id}`
 
-export async function fetchRandomMap(): Promise<TmxMap> {
-  const params = new URLSearchParams({
-    random: "1",
-    count: "1",
-    fields: FIELDS.join(","),
-  })
-  const res = await fetch(`${TMX_BASE}/api/maps?${params}`, {
+async function searchMaps(params: Record<string, string>): Promise<TmxMap[]> {
+  const query = new URLSearchParams({ ...params, fields: FIELDS.join(",") })
+  const res = await fetch(`${TMX_BASE}/api/maps?${query}`, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     cache: "no-store",
   })
   if (!res.ok) throw new Error(`TMX responded with ${res.status}`)
   const data = (await res.json()) as { Results?: TmxMap[] }
-  const map = data.Results?.[0]
+  return data.Results ?? []
+}
+
+export async function fetchRandomMap(): Promise<TmxMap> {
+  const [map] = await searchMaps({ random: "1", count: "1" })
   if (!map) throw new Error("TMX returned no map")
   return map
+}
+
+// Returns the maps that still exist, in the order of the requested IDs.
+export async function fetchMapsByIds(ids: number[]): Promise<TmxMap[]> {
+  const maps = await searchMaps({
+    id: ids.join(","),
+    count: String(ids.length),
+  })
+  const byId = new Map(maps.map((m) => [m.MapId, m]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }

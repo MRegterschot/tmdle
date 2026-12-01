@@ -38,7 +38,7 @@ export function HowToPlayDialog() {
         </DialogDescription>
         <ul className="mt-4 flex list-disc flex-col gap-2 pl-5 text-sm">
           <li>
-            Each map is scored in 9 categories worth up to 100 points each:
+            Each map is scored in 9 categories worth up to 1,000 points each:
             Vintage, Duration, Fame, Traffic, Difficulty, Tag rarity, Vibes,
             Craft and Speedrun.
           </li>
@@ -49,6 +49,15 @@ export function HowToPlayDialog() {
           <li>
             You get one <strong>Restart</strong> per run to reroll a map you
             don&apos;t like. It might get worse.
+          </li>
+          <li>
+            <strong>Daily</strong>: everyone gets the same maps, including the
+            same spare map for the restart. One attempt per UTC day, so choose
+            wisely when to restart.
+          </li>
+          <li>
+            <strong>Free play</strong>: fully random maps, as many runs as you
+            like.
           </li>
           <li>Your run total earns a medal:</li>
         </ul>

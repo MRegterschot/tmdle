@@ -6,7 +6,9 @@ export interface TextSegment {
 }
 
 // Parses Trackmania $-formatting into styled segments (colors, $o bold, $i italic, $z/$g reset).
-export function parseTmFormat(input: string): TextSegment[] {
+export function parseTmFormat(raw: string): TextSegment[] {
+  // Some TMX names start with a byte order mark
+  const input = raw.replace(/\uFEFF/g, "")
   const segments: TextSegment[] = []
   let style: Omit<TextSegment, "text"> = {}
   let buffer = ""

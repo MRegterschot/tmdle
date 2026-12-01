@@ -27,7 +27,9 @@ export interface ScoredMap {
   total: number
 }
 
-export const CATEGORY_MAX = 100
+export const CATEGORY_MAX = 1000
+// Category formulas produce 0-100; points are scaled up for bigger numbers.
+const POINT_SCALE = 10
 const DAY_MS = 86_400_000
 const YEAR_MS = 365.25 * DAY_MS
 export const TM2020_LAUNCH = Date.UTC(2020, 6, 1)
@@ -125,7 +127,8 @@ const NORM_TAG_WEIGHTS = Object.fromEntries(
   Object.entries(TAG_WEIGHTS).map(([k, v]) => [normTag(k), v])
 )
 
-const clamp = (n: number) => Math.max(0, Math.min(CATEGORY_MAX, Math.round(n)))
+const clamp = (n: number) =>
+  Math.round(Math.max(0, Math.min(100, n)) * POINT_SCALE)
 
 export function formatTime(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -200,7 +203,7 @@ export function scoreCategories(map: TmxMap, now: number): CategoryResult[] {
     {
       id: "vintage",
       label: "Vintage",
-      description: "Older maps score more. 18 points per year since upload.",
+      description: "Older maps score more. 180 points per year since upload.",
       points: clamp(ageYears * 18),
       detail: `Uploaded ${new Date(uploaded).toLocaleDateString("en-GB", { month: "short", year: "numeric" })} (${ageYears.toFixed(1)} years ago)`,
     },
@@ -232,7 +235,7 @@ export function scoreCategories(map: TmxMap, now: number): CategoryResult[] {
       id: "difficulty",
       label: "Difficulty",
       description:
-        "20 points per TMX difficulty step, from Beginner to Impossible.",
+        "200 points per TMX difficulty step, from Beginner to Impossible.",
       points: clamp(map.Difficulty * 20),
       detail: DIFFICULTIES[map.Difficulty] ?? "Unknown",
     },
@@ -275,182 +278,182 @@ export const BADGES = {
     name: "Day One",
     emoji: "🚀",
     rarity: "legendary",
-    points: 150,
+    points: 1500,
     description: "Uploaded in July 2020, the month TM2020 launched",
   },
   fresh: {
     name: "Fresh Paint",
     emoji: "🎨",
     rarity: "uncommon",
-    points: 25,
+    points: 250,
     description: "Uploaded in the last 30 days",
   },
   blink: {
     name: "Blink",
     emoji: "⚡",
     rarity: "rare",
-    points: 50,
+    points: 500,
     description: "Author time under 10 seconds",
   },
   marathon: {
     name: "Marathon",
     emoji: "🏃",
     rarity: "epic",
-    points: 100,
+    points: 1000,
     description: "Author time of 5 minutes or more",
   },
   hallOfFame: {
     name: "Hall of Fame",
     emoji: "🏆",
     rarity: "legendary",
-    points: 150,
+    points: 1500,
     description: "100 or more awards",
   },
   crowdFavourite: {
     name: "Crowd Favourite",
     emoji: "💖",
     rarity: "rare",
-    points: 50,
+    points: 500,
     description: "20 or more awards",
   },
   ghostTown: {
     name: "Ghost Town",
     emoji: "👻",
     rarity: "uncommon",
-    points: 30,
+    points: 300,
     description: "No awards and no online records",
   },
   untouchable: {
     name: "Untouchable",
     emoji: "🛡️",
     rarity: "epic",
-    points: 100,
+    points: 1000,
     description: "10+ online records and nobody beat the author time",
   },
   demolished: {
     name: "Demolished",
     emoji: "💥",
     rarity: "epic",
-    points: 80,
+    points: 800,
     description: "WR is at least 25% faster than the author time",
   },
   photoFinish: {
     name: "Photo Finish",
     emoji: "📸",
     rarity: "rare",
-    points: 60,
+    points: 600,
     description: "WR within 10ms of the author time",
   },
   homeTurf: {
     name: "Home Turf",
     emoji: "🏠",
     rarity: "rare",
-    points: 50,
+    points: 500,
     description: "The author holds the world record",
   },
   lunatic: {
     name: "Lunatic",
     emoji: "🤪",
     rarity: "epic",
-    points: 80,
+    points: 800,
     description: "Rated Lunatic or Impossible",
   },
   nightOwl: {
     name: "Night Owl",
     emoji: "🦉",
     rarity: "uncommon",
-    points: 20,
+    points: 200,
     description: "Night mood",
   },
   otherCar: {
     name: "Wrong Car",
     emoji: "🚙",
     rarity: "rare",
-    points: 60,
+    points: 600,
     description: "Not driven with the stadium car",
   },
   notARace: {
     name: "Not a Race",
     emoji: "🎪",
     rarity: "rare",
-    points: 60,
+    points: 600,
     description: "Stunt, Platform, Royal or another non-race mode",
   },
   multilap: {
     name: "Round and Round",
     emoji: "🔁",
     rarity: "uncommon",
-    points: 25,
+    points: 250,
     description: "Multilap map",
   },
   rainbow: {
     name: "Rainbow Road",
     emoji: "🌈",
     rarity: "uncommon",
-    points: 25,
+    points: 250,
     description: "Map name uses 6+ formatting codes",
   },
   hoarder: {
     name: "Item Hoarder",
     emoji: "📦",
     rarity: "rare",
-    points: 50,
+    points: 500,
     description: "100 or more custom items",
   },
   tagSoup: {
     name: "Tag Soup",
     emoji: "🍲",
     rarity: "uncommon",
-    points: 30,
+    points: 300,
     description: "4 or more tags",
   },
   kacky: {
     name: "Pain Enjoyer",
     emoji: "😵",
     rarity: "rare",
-    points: 50,
+    points: 500,
     description: "Tagged Kacky",
   },
   lol: {
     name: "Certified LOL",
     emoji: "🤡",
     rarity: "uncommon",
-    points: 30,
+    points: 300,
     description: "Tagged LOL",
   },
   rpg: {
     name: "Side Quest",
     emoji: "🗺️",
     rarity: "epic",
-    points: 80,
+    points: 800,
     description: "Tagged RPG",
   },
   palindrome: {
     name: "Palindrome",
     emoji: "🪞",
     rarity: "rare",
-    points: 77,
+    points: 777,
     description: "Map ID reads the same backwards",
   },
   nice: {
     name: "Nice",
     emoji: "😏",
     rarity: "uncommon",
-    points: 42,
+    points: 420,
     description: "Map ID contains 69 or 420",
   },
   leet: {
     name: "1337",
     emoji: "👾",
     rarity: "epic",
-    points: 133,
+    points: 1337,
     description: "Map ID contains 1337",
   },
   milestone: {
     name: "Milestone",
     emoji: "🎯",
     rarity: "legendary",
-    points: 200,
+    points: 2000,
     description: "Map ID is a multiple of 10,000",
   },
 } satisfies Record<string, Omit<BadgeDef, "id">>
@@ -526,10 +529,10 @@ export function scoreMap(map: TmxMap, now = Date.now()): ScoredMap {
 // Run medals, named after Trackmania medals. Thresholds are for a full run.
 export const ROLLS_PER_RUN = 5
 export const MEDALS = [
-  { id: "author", name: "Author", emoji: "🟢", min: 1800 },
-  { id: "gold", name: "Gold", emoji: "🥇", min: 1500 },
-  { id: "silver", name: "Silver", emoji: "🥈", min: 1250 },
-  { id: "bronze", name: "Bronze", emoji: "🥉", min: 1000 },
+  { id: "author", name: "Author", emoji: "🟢", min: 18_000 },
+  { id: "gold", name: "Gold", emoji: "🥇", min: 15_000 },
+  { id: "silver", name: "Silver", emoji: "🥈", min: 12_500 },
+  { id: "bronze", name: "Bronze", emoji: "🥉", min: 10_000 },
 ] as const
 
 export function medalFor(total: number) {
