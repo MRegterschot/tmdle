@@ -4,6 +4,7 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
 
@@ -13,9 +14,22 @@ const fontMono = Geist_Mono({
 })
 
 export const metadata = {
-  title: "TMdle",
-  description: "Roll random Trackmania Exchange maps and score points",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 }
+
+export const viewport = { themeColor: "#0a0a0a" }
 
 export default function RootLayout({
   children,
