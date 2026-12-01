@@ -16,8 +16,9 @@ import { toast } from "@/components/ui/toaster"
 function legacyCopy(text: string) {
   const ta = document.createElement("textarea")
   ta.value = text
-  ta.setAttribute("readonly", "")
-  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none"
+  // Not readonly and 16px so iOS selects it without zooming
+  ta.style.cssText =
+    "position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px"
   document.body.appendChild(ta)
   ta.select()
   ta.setSelectionRange(0, text.length)
@@ -31,36 +32,26 @@ function legacyCopy(text: string) {
   return ok
 }
 
-// Runs synchronously inside the click so browsers still count it as a user gesture.
+// Starts inside the click so browsers still count it as a user gesture.
 async function copyText(text: string) {
-  if (legacyCopy(text)) return true
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall through to the legacy copy
+    }
   }
+  return legacyCopy(text)
 }
 
-// Phones get the native share sheet; desktops copy to the clipboard. If both fail, show the text to copy by hand.
+// Copies the result on every device; if the browser blocks it, show the text to copy by hand.
 export function ShareButton({ getText }: { getText: () => string }) {
   const [manualText, setManualText] = useState<string | null>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
   const share = async () => {
     const text = getText()
-    const touch = window.matchMedia("(pointer: coarse)").matches
-    if (touch && navigator.share && navigator.canShare?.({ text }) !== false) {
-      try {
-        await navigator.share({ text })
-        return
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return
-        // The gesture is used up by now, so don't try the clipboard again
-        setManualText(text)
-        return
-      }
-    }
     if (await copyText(text)) {
       toast("Copied to clipboard", { description: "Paste it anywhere." })
     } else {
