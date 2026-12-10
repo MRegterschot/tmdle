@@ -184,17 +184,6 @@ describe("score totals and medals", () => {
     expect(score.total).toBe(score.categoryTotal + score.badgeTotal)
   })
   it.each([
-    [14999, null],
-    [15000, "bronze"],
-    [17800, "silver"],
-    [19800, "gold"],
-    [21500, "author"],
-    [26499, "author"],
-    [26500, "champion"],
-  ] as const)("run medal at %i", (total, id) => {
-    expect(medalFor(total)?.id ?? null).toBe(id)
-  })
-  it.each([
     [2299, null],
     [2300, "bronze"],
     [3250, "silver"],
@@ -203,6 +192,6 @@ describe("score totals and medals", () => {
     [7899, "author"],
     [7900, "champion"],
   ] as const)("daily medal at %i", (total, id) => {
-    expect(medalFor(total, 1)?.id ?? null).toBe(id)
+    expect(medalFor(total)?.id ?? null).toBe(id)
   })
 })

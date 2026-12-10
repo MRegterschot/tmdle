@@ -10,9 +10,32 @@ const EPOCH_MAX_ID = 373_000
 const IDS_PER_DAY = 150
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const DAY_MS = 86_400_000
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
 
-export const utcDate = (d = new Date()) => d.toISOString().slice(0, 10)
+// The daily resets at midnight Central European Time; the zone handles CET/CEST.
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Amsterdam",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+})
+
+// YYYY-MM-DD of the daily that is live at the given moment.
+export function dailyDate(d = new Date()) {
+  const parts = Object.fromEntries(
+    dateFormat.formatToParts(d).map((p) => [p.type, p.value])
+  )
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+export function msUntilNextDaily(now = new Date()) {
+  const nextUtcMidnight = Date.parse(dailyDate(now) + "T00:00:00Z") + DAY_MS
+  // Local midnight is 2 hours before UTC midnight in summer, 1 hour in winter
+  const summer = nextUtcMidnight - 2 * HOUR_MS
+  const isSummer = dailyDate(new Date(summer)) !== dailyDate(now)
+  return (isSummer ? summer : nextUtcMidnight - HOUR_MS) - now.getTime()
+}
 
 export function isValidDate(date: string) {
   return DATE_RE.test(date) && !Number.isNaN(Date.parse(date + "T00:00:00Z"))

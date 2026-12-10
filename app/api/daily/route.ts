@@ -3,9 +3,9 @@ import { type NextRequest } from "next/server"
 import {
   DAILY_DECOYS,
   candidateIds,
+  dailyDate,
   dailyNumber,
   isValidDate,
-  utcDate,
 } from "@/lib/daily"
 import { fetchMapsByIds, type TmxMap } from "@/lib/tmx"
 
@@ -20,8 +20,8 @@ interface DailyPayload {
 const cache = new Map<string, DailyPayload>()
 
 export async function GET(request: NextRequest) {
-  const date = request.nextUrl.searchParams.get("date") ?? utcDate()
-  const tomorrow = utcDate(new Date(Date.now() + 86_400_000))
+  const date = request.nextUrl.searchParams.get("date") ?? dailyDate()
+  const tomorrow = dailyDate(new Date(Date.now() + 86_400_000))
   if (!isValidDate(date) || date > tomorrow || dailyNumber(date) < 1) {
     return Response.json({ error: "Invalid date" }, { status: 400 })
   }

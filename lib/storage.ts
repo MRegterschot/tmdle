@@ -2,11 +2,9 @@ import type { ScoredMap } from "@/lib/scoring"
 import type { TmxMap } from "@/lib/tmx"
 
 export interface Stats {
-  runs: number
-  best: number
   // badge id -> times earned
   badges: Record<string, number>
-  // UTC date -> result of that day's daily roll
+  // Daily date (Central European Time) -> result of that day's daily roll
   daily: Record<string, DailyResult>
 }
 
@@ -18,7 +16,7 @@ export interface DailyResult {
 
 // v2: points were scaled x10, so v1 bests are not comparable.
 const KEY = "tmdle:stats:v2"
-const EMPTY: Stats = { runs: 0, best: 0, badges: {}, daily: {} }
+const EMPTY: Stats = { badges: {}, daily: {} }
 
 let cache: Stats | null = null
 const listeners = new Set<() => void>()
@@ -67,9 +65,8 @@ export function collectBadges(stats: Stats, score: ScoredMap) {
   return { stats: { ...stats, badges }, fresh }
 }
 
-export function finishRun(stats: Stats, total: number): Stats {
-  return { ...stats, runs: stats.runs + 1, best: Math.max(stats.best, total) }
-}
+export const bestDaily = (stats: Stats) =>
+  Math.max(0, ...Object.values(stats.daily).map((d) => d.total))
 
 // Consecutive played dailies ending today, or yesterday if today isn't done yet.
 export function dailyStreak(stats: Stats, today: string) {

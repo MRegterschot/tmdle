@@ -2,14 +2,8 @@
 
 import { BookOpenIcon, TrophyIcon } from "lucide-react"
 
-import {
-  ALL_BADGES,
-  BADGE_GROUPS,
-  MEDALS,
-  ROLLS_PER_RUN,
-  type Rarity,
-} from "@/lib/scoring"
-import type { Stats } from "@/lib/storage"
+import { ALL_BADGES, BADGE_GROUPS, MEDALS, type Rarity } from "@/lib/scoring"
+import { bestDaily, type Stats } from "@/lib/storage"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Dialog,
@@ -60,25 +54,21 @@ export function HowToPlayDialog() {
             locked badge in your collection for a hint.
           </li>
           <li>
-            You get one <strong>Restart</strong> per run to reroll a map you
-            don&apos;t like. It might get worse.
+            <strong>Daily</strong>: one roll per day, and everyone gets their
+            own random map. It resets at midnight Central European Time. Share
+            it and compare with friends.
           </li>
           <li>
-            <strong>Daily</strong>: one roll per UTC day, and everyone gets
-            their own random map. Share it and compare with friends.
+            <strong>Leaderboard</strong>: sign in with Trackmania before you
+            roll. Guest rolls stay in your browser and don&apos;t count.
           </li>
-          <li>
-            <strong>Free play</strong>: runs of {ROLLS_PER_RUN} fully random
-            maps with one Restart, as many as you like.
-          </li>
-          <li>Your daily score or run total earns a medal:</li>
+          <li>Your daily score earns a medal:</li>
         </ul>
         <table className="mt-2 w-full text-sm tabular-nums">
           <thead>
             <tr className="border-b text-muted-foreground">
               <th className="py-2 text-left font-medium">Medal</th>
-              <th className="py-2 text-right font-medium">Daily</th>
-              <th className="py-2 text-right font-medium">Free play</th>
+              <th className="py-2 text-right font-medium">Points</th>
               <th className="py-2 text-right font-medium">Rarity</th>
             </tr>
           </thead>
@@ -88,8 +78,7 @@ export function HowToPlayDialog() {
                 <th scope="row" className="py-2 text-left font-medium">
                   <span aria-hidden="true">{m.emoji}</span> {m.name}
                 </th>
-                <td className="text-right">{m.daily.toLocaleString("en")}</td>
-                <td className="text-right">{m.run.toLocaleString("en")}</td>
+                <td className="text-right">{m.min.toLocaleString("en")}</td>
                 <td className="text-right text-muted-foreground">
                   top {m.top}%
                 </td>
@@ -127,8 +116,9 @@ export function CollectionDialog({ stats }: { stats: Stats }) {
       <DialogContent>
         <DialogTitle>Badge collection</DialogTitle>
         <DialogDescription>
-          {unlocked} of {ALL_BADGES.length} badges found · {stats.runs} runs
-          played · best {stats.best.toLocaleString("en")} points
+          {unlocked} of {ALL_BADGES.length} badges found ·{" "}
+          {Object.keys(stats.daily).length} dailies played · best{" "}
+          {bestDaily(stats).toLocaleString("en")} points
         </DialogDescription>
         <div className="mt-4 flex flex-col gap-5">
           {groups.map((g) => (

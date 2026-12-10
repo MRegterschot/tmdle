@@ -542,54 +542,49 @@ export function scoreMap(map: TmxMap, now = Date.now()): ScoredMap {
   }
 }
 
+// Scores as of noon UTC on the daily's date, so a revisit later shows the same points.
+export const scoreDaily = (map: TmxMap, date: string) =>
+  scoreMap(map, Date.parse(date + "T12:00:00Z"))
+
 // Medal thresholds, tuned on ~5,200 random TMX maps to the share of results in `top`.
-// A single daily roll swings far more than a run, so each mode has its own minimum.
-export const ROLLS_PER_RUN = 5
 export const MEDALS = [
   {
     id: "champion",
     name: "Champion",
     emoji: "👑",
     top: 1,
-    daily: 7_900,
-    run: 26_500,
+    min: 7_900,
   },
   {
     id: "author",
     name: "Author",
     emoji: "🟢",
     top: 10,
-    daily: 5_000,
-    run: 21_500,
+    min: 5_000,
   },
   {
     id: "gold",
     name: "Gold",
     emoji: "🥇",
     top: 20,
-    daily: 4_200,
-    run: 19_800,
+    min: 4_200,
   },
   {
     id: "silver",
     name: "Silver",
     emoji: "🥈",
     top: 40,
-    daily: 3_250,
-    run: 17_800,
+    min: 3_250,
   },
   {
     id: "bronze",
     name: "Bronze",
     emoji: "🥉",
     top: 75,
-    daily: 2_300,
-    run: 15_000,
+    min: 2_300,
   },
 ] as const
 
-// One roll is a daily, anything else counts as a full run.
-export function medalFor(total: number, rolls = ROLLS_PER_RUN) {
-  const mode = rolls === 1 ? "daily" : "run"
-  return MEDALS.find((m) => total >= m[mode]) ?? null
+export function medalFor(total: number) {
+  return MEDALS.find((m) => total >= m.min) ?? null
 }

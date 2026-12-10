@@ -4,17 +4,17 @@ An RNG “dle” game inspired by rngdle, wikirng, and seedle: roll random Track
 
 ## How to play
 
-Roll 5 maps; each earns points from nine categories and any badges it qualifies for. You have 1 restart per run. The daily is a single roll. Your medal is based on the total:
+You get one roll per day, and everyone gets their own random map. The daily resets at midnight Central European Time (CET/CEST). It earns points from nine categories and any badges it qualifies for. Your medal is based on the total:
 
-| Medal | Daily (1 roll) | Free play (5 rolls) | Roughly |
-| --- | ---: | ---: | ---: |
-| 👑 Champion | 7,900 | 26,500 | top 1% |
-| 🟢 Author | 5,000 | 21,500 | top 10% |
-| 🥇 Gold | 4,200 | 19,800 | top 20% |
-| 🥈 Silver | 3,250 | 17,800 | top 40% |
-| 🥉 Bronze | 2,300 | 15,000 | top 75% |
+| Medal | Points | Roughly |
+| --- | ---: | ---: |
+| 👑 Champion | 7,900 | top 1% |
+| 🟢 Author | 5,000 | top 10% |
+| 🥇 Gold | 4,200 | top 20% |
+| 🥈 Silver | 3,250 | top 40% |
+| 🥉 Bronze | 2,300 | top 75% |
 
-Thresholds were tuned on about 5,200 random TMX maps, assuming a sensible use of the restart in free play.
+Thresholds were tuned on about 5,200 random TMX maps.
 
 ## Scoring
 
@@ -158,8 +158,23 @@ Badges add flat bonus points. Besides map stats they reward pure coincidence: th
 - Next.js 16 App Router.
 - Tailwind v4 with shadcn theme tokens; shadcn CLI v4.
 - Vercel UI SDK (`@ui-sdk/react`) behaviors wrapped in `components/ui`.
-- Trackmania Exchange API proxied through `/api/roll`, which sets a User-Agent.
+- Trackmania Exchange API called from the server only.
 - `localStorage` stores stats and badge collection.
+- Trackmania (Nadeo) OAuth for accounts. `/api/roll` gives each account one roll per day, stored on the server. Guests get one per browser per day, tracked with a cookie, and don't count for the leaderboard.
+- SQLite (`node:sqlite`) stores players, sessions and ranked dailies in `data/tmdle.db`, a Docker volume in production.
+
+## Configuration
+
+Set these in `.env.local`, or as environment variables in production:
+
+| Variable | Purpose |
+| --- | --- |
+| `TRACKMANIA_CLIENT_ID` | OAuth client ID from [api.trackmania.com](https://api.trackmania.com) |
+| `TRACKMANIA_CLIENT_SECRET` | OAuth client secret |
+| `NEXT_PUBLIC_SITE_URL` | Public URL, defaults to production. Read at build time. |
+| `DATABASE_PATH` | SQLite file, defaults to `data/tmdle.db` |
+
+The OAuth redirect URL is `<site URL>/api/auth/callback/nadeo` and must be registered with Nadeo. To sign in locally, register a `http://localhost:3000` one too and set `NEXT_PUBLIC_SITE_URL` to match.
 
 ## Develop
 

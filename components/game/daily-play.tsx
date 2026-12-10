@@ -3,15 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { CalendarClockIcon, DicesIcon, Loader2Icon } from "lucide-react"
 
-import { utcDate } from "@/lib/daily"
+import { dailyDate, msUntilNextDaily } from "@/lib/daily"
+import type { Account, DailyRoll } from "@/lib/leaderboard"
 import { categoryGrid, dailyShareText } from "@/lib/share"
-import { ALL_BADGES, medalFor, scoreMap } from "@/lib/scoring"
-import {
-  collectBadges,
-  dailyStreak,
-  saveStats,
-  statsStore,
-} from "@/lib/storage"
+import { ALL_BADGES, medalFor, scoreDaily } from "@/lib/scoring"
+import { bestDaily, dailyStreak, statsStore } from "@/lib/storage"
 import { stripTmFormat } from "@/lib/tm-format"
 import { thumbnailUrl, type TmxMap } from "@/lib/tmx"
 import { cn } from "@/lib/utils"
@@ -21,6 +17,7 @@ import { toast } from "@/components/ui/toaster"
 import { RollResult } from "@/components/game/roll-result"
 import { ShareButton } from "@/components/game/share-button"
 import { SlotMachine, type SlotFrame } from "@/components/game/slot-machine"
+import { recordDaily } from "@/components/game/use-account"
 import { toastFetchError, useStats } from "@/components/game/use-stats"
 
 // Shared per date: the number and the decoy maps for the spin. The rolled map is per player.
@@ -35,16 +32,8 @@ type Phase = "idle" | "spinning" | "revealing" | "revealed"
 const REVEAL_STEP_MS = 650
 const SPIN_FRAMES = 26
 
-function msUntilNextDaily() {
-  const now = new Date()
-  return (
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) -
-    now.getTime()
-  )
-}
-
 function Countdown() {
-  const [ms, setMs] = useState(msUntilNextDaily)
+  const [ms, setMs] = useState(() => msUntilNextDaily())
   useEffect(() => {
     const id = setInterval(() => setMs(msUntilNextDaily()), 1000)
     return () => clearInterval(id)
@@ -63,6 +52,26 @@ function Countdown() {
   )
 }
 
+function RankedNote({ ranked }: { ranked: boolean }) {
+  return (
+    <p className="text-sm text-balance text-muted-foreground">
+      {ranked ? (
+        "This roll counts for the leaderboard."
+      ) : (
+        <>
+          <a
+            href="/api/auth/login"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Sign in with Trackmania
+          </a>{" "}
+          to roll for the leaderboard. Guest rolls don&apos;t count.
+        </>
+      )}
+    </p>
+  )
+}
+
 const prettyDate = (date: string) =>
   new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", {
     weekday: "long",
@@ -71,7 +80,17 @@ const prettyDate = (date: string) =>
     timeZone: "UTC",
   })
 
-export function DailyPlay() {
+async function fetchRoll(date: string, ranked: boolean): Promise<DailyRoll> {
+  const res = await fetch(`/api/roll?date=${date}${ranked ? "&ranked" : ""}`, {
+    method: "POST",
+  })
+  const data = await res.json()
+  if (!res.ok)
+    throw new Error(data.error ?? "Roll failed", { cause: res.status })
+  return data
+}
+
+export function DailyPlay({ account }: { account: Account | null }) {
   const stats = useStats()
   const [daily, setDaily] = useState<Daily | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +103,7 @@ export function DailyPlay() {
   useEffect(() => {
     let cancelled = false
     // v: bump when the payload shape changes, so cached old responses aren't reused
-    fetch(`/api/daily?date=${utcDate()}&v=3`)
+    fetch(`/api/daily?date=${dailyDate()}&v=3`)
       .then(async (res) => {
         const data = await res.json()
         if (!res.ok) throw new Error(data.error ?? "Couldn't load the daily")
@@ -103,19 +122,22 @@ export function DailyPlay() {
     }
   }, [attempt])
 
-  const played = daily ? stats.daily[daily.date] : undefined
+  const ranked = !!account?.user
+  // A guest roll in this browser doesn't use up the account's ranked roll
+  const local = daily ? stats.daily[daily.date] : undefined
+  const played = !ranked
+    ? local
+    : account.today?.date === daily?.date
+      ? account.today
+      : null
   const map = rolled ?? played?.map ?? null
 
-  // Score as of noon UTC on the daily's date, so a revisit later shows the same points.
   const score = useMemo(
-    () =>
-      daily && map
-        ? scoreMap(map, Date.parse(daily.date + "T12:00:00Z"))
-        : null,
+    () => (daily && map ? scoreDaily(map, daily.date) : null),
     [daily, map]
   )
 
-  if (!daily) {
+  if (!daily || !account) {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground">
@@ -144,24 +166,22 @@ export function DailyPlay() {
   }
 
   const streak = dailyStreak(stats, daily.date)
-  const bestDaily = Math.max(
-    0,
-    ...Object.values(stats.daily).map((d) => d.total)
-  )
-  // Each player gets their own random map, once per UTC day.
+  // Each player gets their own random map, once per daily.
   const roll = async () => {
-    if (statsStore.getSnapshot().daily[daily.date]) return
-    let next: TmxMap
+    if (!ranked && statsStore.getSnapshot().daily[daily.date]) return
+    let result: DailyRoll
     try {
-      const res = await fetch("/api/roll", { cache: "no-store" })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? "Roll failed")
-      next = data
+      result = await fetchRoll(daily.date, ranked)
     } catch (error) {
       toastFetchError(error)
+      // This tab was left open past midnight
+      if (error instanceof Error && error.cause === 409) {
+        setDaily(null)
+        setAttempt((n) => n + 1)
+      }
       return
     }
-    const nextScore = scoreMap(next, Date.parse(daily.date + "T12:00:00Z"))
+    const next = result.map
     const pool = [...daily.decoys]
       .filter((d) => d.MapId !== next.MapId)
       .sort(() => Math.random() - 0.5)
@@ -172,18 +192,7 @@ export function DailyPlay() {
     setFrames([...spin, next])
 
     // Save straight away so a refresh mid-animation can't reroll
-    const { stats: updated, fresh } = collectBadges(
-      statsStore.getSnapshot(),
-      nextScore
-    )
-    freshBadges.current = fresh
-    saveStats({
-      ...updated,
-      daily: {
-        ...updated.daily,
-        [daily.date]: { total: nextScore.total, map: next },
-      },
-    })
+    freshBadges.current = recordDaily(result)
     setRolled(next)
     setPhase("spinning")
   }
@@ -226,6 +235,7 @@ export function DailyPlay() {
             <DicesIcon className="size-5" aria-hidden="true" />
             Roll today&apos;s map
           </Button>
+          <RankedNote ranked={ranked} />
           {streak > 0 && (
             <p className="text-sm text-muted-foreground">
               🔥 {streak} day streak, keep it going
@@ -236,7 +246,7 @@ export function DailyPlay() {
     )
   }
 
-  const medal = medalFor(score.total, 1)
+  const medal = medalFor(score.total)
   const showSummary = phase === "revealed" || phase === "idle"
 
   return (
@@ -280,6 +290,7 @@ export function DailyPlay() {
                 }
               />
             </div>
+            {!ranked && <RankedNote ranked={false} />}
             <div className="flex flex-col items-center gap-1.5 border-t pt-5 sm:w-full sm:flex-row sm:justify-center sm:gap-6">
               <Countdown />
               <p className="text-sm text-muted-foreground">
@@ -287,7 +298,7 @@ export function DailyPlay() {
                 <span className="font-medium text-foreground">{streak}</span>
                 {" · "}Best{" "}
                 <span className="font-medium text-foreground tabular-nums">
-                  {bestDaily.toLocaleString("en")}
+                  {bestDaily(stats).toLocaleString("en")}
                 </span>
               </p>
             </div>

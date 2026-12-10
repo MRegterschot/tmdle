@@ -3,10 +3,16 @@ services:
     build: .
     restart: unless-stopped
     expose: ["3000"]
+    environment:
+      TRACKMANIA_CLIENT_ID: ${TRACKMANIA_CLIENT_ID:-}
+      TRACKMANIA_CLIENT_SECRET: ${TRACKMANIA_CLIENT_SECRET:-}
+    volumes: [tmdle-data:/app/data]
     networks:
       default:
       npm:
         aliases: [tmdle]
+volumes:
+  tmdle-data:
 networks:
   npm:
     external: true

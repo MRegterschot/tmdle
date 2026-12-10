@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
+  bestDaily,
   collectBadges,
   dailyStreak,
-  finishRun,
   type Stats,
 } from "@/lib/storage"
 
@@ -11,8 +11,6 @@ import type { TmxMap } from "@/lib/tmx"
 const map = { MapId: 1 } as TmxMap
 
 const stats = (daily: Stats["daily"] = {}): Stats => ({
-  runs: 0,
-  best: 0,
   badges: {},
   daily,
 })
@@ -55,11 +53,15 @@ describe("storage helpers", () => {
     expect(collectBadges(first.stats, score).fresh).toEqual([])
   })
 
-  it("increments runs and preserves the best score", () => {
-    expect(finishRun(stats(), 500)).toMatchObject({ runs: 1, best: 500 })
-    expect(finishRun({ ...stats(), runs: 2, best: 900 }, 400)).toMatchObject({
-      runs: 3,
-      best: 900,
-    })
+  it("finds the best daily score", () => {
+    expect(bestDaily(stats())).toBe(0)
+    expect(
+      bestDaily(
+        stats({
+          "2026-11-30": { total: 900, map },
+          "2026-12-01": { total: 400, map },
+        })
+      )
+    ).toBe(900)
   })
 })
