@@ -123,7 +123,11 @@ export function RunView({
               getText={() =>
                 shareText(
                   shareTitle,
-                  rolls.map((r) => r.score)
+                  rolls.map((r) => r.score),
+                  // The embed shows the best map of the run
+                  rolls.reduce((a, b) =>
+                    b.score.total > a.score.total ? b : a
+                  ).map.MapId
                 )
               }
             />

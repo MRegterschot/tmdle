@@ -10,17 +10,22 @@ import { SITE_URL } from "@/lib/site"
 
 describe("share helpers", () => {
   it("maps scores to share squares", () => {
-    expect(square(1799)).toBe("⬜")
-    expect(square(1800)).toBe("🟩")
-    expect(square(3800)).toBe("🟧")
+    expect(square(2299)).toBe("⬜")
+    expect(square(2300)).toBe("🟩")
+    expect(square(4800)).toBe("🟧")
   })
 
   it("includes title, formatted total, and badge count", () => {
-    const result = shareText("Daily", [
-      { total: 1234, badges: [{ id: "a" }, { id: "b" }] },
-      { total: 2345, badges: [{ id: "c" }] },
-    ] as never)
+    const result = shareText(
+      "Daily",
+      [
+        { total: 1234, badges: [{ id: "a" }, { id: "b" }] },
+        { total: 2345, badges: [{ id: "c" }] },
+      ] as never,
+      42
+    )
     expect(result).toContain("Daily")
+    expect(result).toContain(`${SITE_URL}/map/42`)
     expect(result).toContain("3,579")
     expect(result).toContain("3 badges")
   })
@@ -54,13 +59,18 @@ describe("share helpers", () => {
       categories: Array.from({ length: 9 }, () => ({ points: 500 })),
       badges: [],
     } as never
-    const text = dailyShareText({ number: 12, score, mapName: "Test Map" })
+    const text = dailyShareText({
+      number: 12,
+      score,
+      mapName: "Test Map",
+      mapId: 42,
+    })
 
     expect(text).toContain("TMdle Daily #12")
     expect(text).toContain("2,500 points")
     expect(text).toContain("🗺️ Test Map")
     expect(text).not.toContain("**")
     expect(text).not.toContain("🏅")
-    expect(text.split("\n").at(-1)).toBe(SITE_URL)
+    expect(text.split("\n").at(-1)).toBe(`${SITE_URL}/map/42`)
   })
 })

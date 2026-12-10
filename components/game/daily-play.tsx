@@ -275,6 +275,7 @@ export function DailyPlay() {
                     number: daily.number,
                     score,
                     mapName: stripTmFormat(map.GbxMapName || map.Name),
+                    mapId: map.MapId,
                   })
                 }
               />

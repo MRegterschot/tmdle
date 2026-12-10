@@ -67,6 +67,27 @@ export interface TmxMap {
 export const mapUrl = (id: number) => `${TMX_BASE}/maps/${id}`
 export const thumbnailUrl = (id: number) => `${TMX_BASE}/mapthumb/${id}`
 
+// Map ID from a URL segment, or null when it isn't a plain positive integer.
+export const parseMapId = (value: string) =>
+  /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null
+
+// Thumbnail as a data URL, or null if it's missing or a format the OG renderer can't draw.
+export async function fetchThumbnail(id: number) {
+  try {
+    const res = await fetch(thumbnailUrl(id), {
+      headers: { "User-Agent": USER_AGENT },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    })
+    const type = res.headers.get("content-type")?.split(";")[0]
+    if (!res.ok || (type !== "image/jpeg" && type !== "image/png")) return null
+    const data = Buffer.from(await res.arrayBuffer()).toString("base64")
+    return data ? `data:${type};base64,${data}` : null
+  } catch {
+    return null
+  }
+}
+
 async function searchMaps(params: Record<string, string>): Promise<TmxMap[]> {
   const query = new URLSearchParams({ ...params, fields: FIELDS.join(",") })
   const res = await fetch(`${TMX_BASE}/api/maps?${query}`, {
