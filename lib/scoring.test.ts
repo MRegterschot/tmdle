@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  ALL_BADGES,
   BADGES,
   earnedBadgeIds,
   formatTime,
@@ -134,9 +133,8 @@ describe("badges", () => {
     leet: { MapId: 1337 },
     milestone: { MapId: 20_000 },
   }
-  it.each(ALL_BADGES.map((b) => b.id as keyof typeof BADGES))(
-    "earns %s",
-    (id) => expect(has(id, positives[id])).toBe(true)
+  it.each(Object.keys(BADGES) as (keyof typeof BADGES)[])("earns %s", (id) =>
+    expect(has(id, positives[id])).toBe(true)
   )
   it("checks threshold negatives and award exclusivity", () => {
     expect(has("blink", { Length: 10_000, Medals: { Author: 10_000 } })).toBe(
@@ -186,17 +184,25 @@ describe("score totals and medals", () => {
     expect(score.total).toBe(score.categoryTotal + score.badgeTotal)
   })
   it.each([
-    [9999, null],
-    [10000, "bronze"],
-    [18000, "author"],
-  ] as const)("medal at %i", (total, id) => {
+    [14999, null],
+    [15000, "bronze"],
+    [17800, "silver"],
+    [19800, "gold"],
+    [21500, "author"],
+    [26499, "author"],
+    [26500, "champion"],
+  ] as const)("run medal at %i", (total, id) => {
     expect(medalFor(total)?.id ?? null).toBe(id)
   })
   it.each([
-    [1999, null],
-    [2000, "bronze"],
-    [3600, "author"],
-  ] as const)("single-roll medal at %i", (total, id) => {
+    [2299, null],
+    [2300, "bronze"],
+    [3250, "silver"],
+    [4200, "gold"],
+    [5000, "author"],
+    [7899, "author"],
+    [7900, "champion"],
+  ] as const)("daily medal at %i", (total, id) => {
     expect(medalFor(total, 1)?.id ?? null).toBe(id)
   })
 })
