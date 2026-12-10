@@ -2,7 +2,13 @@
 
 import { BookOpenIcon, TrophyIcon } from "lucide-react"
 
-import { ALL_BADGES, MEDALS, ROLLS_PER_RUN, type Rarity } from "@/lib/scoring"
+import {
+  ALL_BADGES,
+  BADGE_GROUPS,
+  MEDALS,
+  ROLLS_PER_RUN,
+  type Rarity,
+} from "@/lib/scoring"
 import type { Stats } from "@/lib/storage"
 import { buttonVariants } from "@/components/ui/button"
 import {
@@ -49,6 +55,11 @@ export function HowToPlayDialog() {
             your collection.
           </li>
           <li>
+            Pure luck counts too: poker hands in the map ID, odd author times,
+            silly map names and upload dates all have badges. Hover or tap a
+            locked badge in your collection for a hint.
+          </li>
+          <li>
             You get one <strong>Restart</strong> per run to reroll a map you
             don&apos;t like. It might get worse.
           </li>
@@ -60,22 +71,32 @@ export function HowToPlayDialog() {
             <strong>Free play</strong>: runs of {ROLLS_PER_RUN} fully random
             maps with one Restart, as many as you like.
           </li>
-          <li>Your run total earns a medal:</li>
+          <li>Your daily score or run total earns a medal:</li>
         </ul>
-        <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-          {MEDALS.map((m) => (
-            <div
-              key={m.id}
-              className="flex items-center gap-2 rounded-lg border px-3 py-2"
-            >
-              <span aria-hidden="true">{m.emoji}</span>
-              <span className="font-medium">{m.name}</span>
-              <span className="ml-auto text-muted-foreground tabular-nums">
-                {m.min.toLocaleString("en")}+
-              </span>
-            </div>
-          ))}
-        </div>
+        <table className="mt-2 w-full text-sm tabular-nums">
+          <thead>
+            <tr className="border-b text-muted-foreground">
+              <th className="py-2 text-left font-medium">Medal</th>
+              <th className="py-2 text-right font-medium">Daily</th>
+              <th className="py-2 text-right font-medium">Free play</th>
+              <th className="py-2 text-right font-medium">Rarity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {MEDALS.map((m) => (
+              <tr key={m.id} className="border-b last:border-0">
+                <th scope="row" className="py-2 text-left font-medium">
+                  <span aria-hidden="true">{m.emoji}</span> {m.name}
+                </th>
+                <td className="text-right">{m.daily.toLocaleString("en")}</td>
+                <td className="text-right">{m.run.toLocaleString("en")}</td>
+                <td className="text-right text-muted-foreground">
+                  top {m.top}%
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </DialogContent>
     </Dialog>
   )
@@ -83,9 +104,13 @@ export function HowToPlayDialog() {
 
 export function CollectionDialog({ stats }: { stats: Stats }) {
   const unlocked = ALL_BADGES.filter((b) => stats.badges[b.id]).length
-  const sorted = [...ALL_BADGES].sort(
-    (a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity)
-  )
+  const groups = BADGE_GROUPS.map(({ name, badges }) => ({
+    name,
+    found: badges.filter((b) => stats.badges[b.id]).length,
+    badges: [...badges].sort(
+      (a, b) => RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity)
+    ),
+  }))
 
   return (
     <Dialog>
@@ -105,14 +130,26 @@ export function CollectionDialog({ stats }: { stats: Stats }) {
           {unlocked} of {ALL_BADGES.length} badges found · {stats.runs} runs
           played · best {stats.best.toLocaleString("en")} points
         </DialogDescription>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {sorted.map((b) => (
-            <BadgeChip
-              key={b.id}
-              badge={b}
-              locked={!stats.badges[b.id]}
-              count={stats.badges[b.id]}
-            />
+        <div className="mt-4 flex flex-col gap-5">
+          {groups.map((g) => (
+            <section key={g.name}>
+              <h3 className="mb-2 text-sm font-medium">
+                {g.name}{" "}
+                <span className="text-muted-foreground tabular-nums">
+                  {g.found}/{g.badges.length}
+                </span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {g.badges.map((b) => (
+                  <BadgeChip
+                    key={b.id}
+                    badge={b}
+                    locked={!stats.badges[b.id]}
+                    count={stats.badges[b.id]}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       </DialogContent>

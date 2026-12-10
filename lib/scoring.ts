@@ -1,3 +1,9 @@
+import {
+  BONUS_GROUPS,
+  COMBO_BADGES,
+  earnedBonusBadges,
+  earnedComboBadges,
+} from "@/lib/bonus-badges"
 import type { TmxMap } from "@/lib/tmx"
 
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary"
@@ -460,10 +466,16 @@ export const BADGES = {
 
 export type BadgeId = keyof typeof BADGES
 
-export const ALL_BADGES: BadgeDef[] = Object.entries(BADGES).map(([id, b]) => ({
-  id,
-  ...b,
-}))
+export const BADGE_GROUPS: { name: string; badges: BadgeDef[] }[] = [
+  {
+    name: "Classics",
+    badges: Object.entries(BADGES).map(([id, b]) => ({ id, ...b })),
+  },
+  ...BONUS_GROUPS,
+  { name: "Combos", badges: COMBO_BADGES },
+]
+
+export const ALL_BADGES: BadgeDef[] = BADGE_GROUPS.flatMap((g) => g.badges)
 
 export function earnedBadgeIds(map: TmxMap, now: number): BadgeId[] {
   const ids: BadgeId[] = []
@@ -514,7 +526,11 @@ export function earnedBadgeIds(map: TmxMap, now: number): BadgeId[] {
 
 export function scoreMap(map: TmxMap, now = Date.now()): ScoredMap {
   const categories = scoreCategories(map, now)
-  const badges = earnedBadgeIds(map, now).map((id) => ({ id, ...BADGES[id] }))
+  const badges: BadgeDef[] = [
+    ...earnedBadgeIds(map, now).map((id) => ({ id, ...BADGES[id] })),
+    ...earnedBonusBadges(map, now),
+  ]
+  badges.push(...earnedComboBadges({ categories, badgeCount: badges.length }))
   const categoryTotal = categories.reduce((s, c) => s + c.points, 0)
   const badgeTotal = badges.reduce((s, b) => s + b.points, 0)
   return {
@@ -526,16 +542,54 @@ export function scoreMap(map: TmxMap, now = Date.now()): ScoredMap {
   }
 }
 
-// Run medals, named after Trackmania medals. Thresholds are for a full run.
+// Medal thresholds, tuned on ~5,200 random TMX maps to the share of results in `top`.
+// A single daily roll swings far more than a run, so each mode has its own minimum.
 export const ROLLS_PER_RUN = 5
 export const MEDALS = [
-  { id: "author", name: "Author", emoji: "🟢", min: 18_000 },
-  { id: "gold", name: "Gold", emoji: "🥇", min: 15_000 },
-  { id: "silver", name: "Silver", emoji: "🥈", min: 12_500 },
-  { id: "bronze", name: "Bronze", emoji: "🥉", min: 10_000 },
+  {
+    id: "champion",
+    name: "Champion",
+    emoji: "👑",
+    top: 1,
+    daily: 7_900,
+    run: 26_500,
+  },
+  {
+    id: "author",
+    name: "Author",
+    emoji: "🟢",
+    top: 10,
+    daily: 5_000,
+    run: 21_500,
+  },
+  {
+    id: "gold",
+    name: "Gold",
+    emoji: "🥇",
+    top: 20,
+    daily: 4_200,
+    run: 19_800,
+  },
+  {
+    id: "silver",
+    name: "Silver",
+    emoji: "🥈",
+    top: 40,
+    daily: 3_250,
+    run: 17_800,
+  },
+  {
+    id: "bronze",
+    name: "Bronze",
+    emoji: "🥉",
+    top: 75,
+    daily: 2_300,
+    run: 15_000,
+  },
 ] as const
 
-// Thresholds are for a full run; they scale down for fewer rolls (a daily is one roll).
+// One roll is a daily, anything else counts as a full run.
 export function medalFor(total: number, rolls = ROLLS_PER_RUN) {
-  return MEDALS.find((m) => total >= (m.min * rolls) / ROLLS_PER_RUN) ?? null
+  const mode = rolls === 1 ? "daily" : "run"
+  return MEDALS.find((m) => total >= m[mode]) ?? null
 }
