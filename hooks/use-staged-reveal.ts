@@ -6,12 +6,16 @@ import { useEffect, useRef, useState } from "react"
 export function useStagedReveal(
   steps: number,
   stepMs: number | null,
-  onDone?: () => void
+  onDone?: () => void,
+  // Called with the index of each item as it appears; skipped with reduced motion
+  onStep?: (index: number) => void
 ) {
   const [step, setStep] = useState(stepMs === null ? steps : 0)
   const done = useRef(onDone)
+  const stepped = useRef(onStep)
   useEffect(() => {
     done.current = onDone
+    stepped.current = onStep
   })
 
   useEffect(() => {
@@ -24,6 +28,7 @@ export function useStagedReveal(
       () => {
         current = reduced ? steps : current + 1
         setStep(current)
+        if (!reduced) stepped.current?.(current - 1)
         if (current >= steps) {
           clearInterval(id)
           done.current?.()

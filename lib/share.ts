@@ -1,15 +1,15 @@
 import { medalFor, type ScoredMap } from "@/lib/scoring"
 import { SITE_URL } from "@/lib/site"
 
-// One square per category (0-1000 points), Wordle style.
-export function categorySquare(points: number) {
-  if (points >= 900) return "🟪"
-  if (points >= 750) return "🟦"
-  if (points >= 550) return "🟩"
-  if (points >= 350) return "🟨"
-  if (points >= 150) return "🟥"
-  return "⬛"
-}
+const SQUARES = ["⬛", "🟥", "🟨", "🟩", "🟦", "🟪"]
+const TIER_MINS = [150, 350, 550, 750, 900]
+
+// 0 (worst) to 5 (best) for a category's 0-1000 points; picks its square and its sound.
+export const categoryTier = (points: number) =>
+  TIER_MINS.filter((min) => points >= min).length
+
+// One square per category, Wordle style.
+export const categorySquare = (points: number) => SQUARES[categoryTier(points)]
 
 export const categoryGrid = (score: ScoredMap) =>
   score.categories.map((c) => categorySquare(c.points)).join("")

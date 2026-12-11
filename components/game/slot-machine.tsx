@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 
+import { playLand, playTick, startRiser } from "@/lib/sounds"
 import { thumbnailUrl, type TmxMap } from "@/lib/tmx"
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
@@ -38,17 +39,28 @@ export function SlotMachine({
     ).matches
     let timer: ReturnType<typeof setTimeout>
     let i = reduced ? frames.length - 1 : 0
+    const spinMs = frames.reduce(
+      (ms, _, f) => ms + delayFor(f, frames.length),
+      0
+    )
+    const stopRiser = reduced ? () => {} : startRiser(spinMs / 1000)
     const advance = () => {
       setIndex(i)
       if (i === frames.length - 1) {
+        stopRiser()
+        playLand()
         timer = setTimeout(() => done.current(), reduced ? 300 : HOLD_MS)
         return
       }
+      playTick(i, i / frames.length)
       i++
       timer = setTimeout(advance, delayFor(i, frames.length))
     }
     advance()
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      stopRiser()
+    }
   }, [frames])
 
   const frame = frames[index]

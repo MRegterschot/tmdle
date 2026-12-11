@@ -4,6 +4,7 @@ import Image from "next/image"
 import { ExternalLinkIcon, InfoIcon } from "lucide-react"
 
 import { formatTime, CATEGORY_MAX, type ScoredMap } from "@/lib/scoring"
+import { playBadge, playCategory } from "@/lib/sounds"
 import { mapUrl, thumbnailUrl, type TmxMap } from "@/lib/tmx"
 import { cn } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
@@ -34,7 +35,11 @@ export function RollResult({
   onRevealed,
 }: RollResultProps) {
   const steps = score.categories.length + score.badges.length
-  const step = useStagedReveal(steps, stagger ?? null, onRevealed)
+  const step = useStagedReveal(steps, stagger ?? null, onRevealed, (i) => {
+    const category = score.categories[i]
+    if (category) playCategory(i, category.points)
+    else playBadge(score.badges[i - score.categories.length].rarity)
+  })
   const shownCategories = Math.min(step, score.categories.length)
   const shownBadges = Math.max(0, step - score.categories.length)
   const revealing = step < steps

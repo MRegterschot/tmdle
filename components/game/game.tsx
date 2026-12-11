@@ -9,6 +9,7 @@ import {
 } from "@/components/game/info-dialogs"
 import { AccountButton } from "@/components/game/account-button"
 import { LeaderboardDialog } from "@/components/game/leaderboard-dialog"
+import { SoundButton } from "@/components/game/sound-button"
 import { useAccount } from "@/components/game/use-account"
 import { useStats } from "@/components/game/use-stats"
 
@@ -30,10 +31,11 @@ export function Game() {
             </p>
           </div>
         </div>
-        <nav className="flex shrink-0 items-center sm:gap-1">
+        <nav className="flex shrink-0 items-center max-sm:*:px-1.5 sm:*:px-2.5">
           <HowToPlayDialog />
           <LeaderboardDialog signedIn={!!account?.user} />
           <CollectionDialog stats={stats} />
+          <SoundButton />
           <AccountButton account={account} />
         </nav>
       </header>

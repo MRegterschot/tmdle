@@ -7,6 +7,7 @@ import { dailyDate, msUntilNextDaily } from "@/lib/daily"
 import type { Account, DailyRoll } from "@/lib/leaderboard"
 import { categoryGrid, dailyShareText } from "@/lib/share"
 import { ALL_BADGES, medalFor, scoreDaily } from "@/lib/scoring"
+import { playFinale, playLever } from "@/lib/sounds"
 import { bestDaily, dailyStreak, statsStore } from "@/lib/storage"
 import { stripTmFormat } from "@/lib/tm-format"
 import { thumbnailUrl, type TmxMap } from "@/lib/tmx"
@@ -169,6 +170,7 @@ export function DailyPlay({ account }: { account: Account | null }) {
   // Each player gets their own random map, once per daily.
   const roll = async () => {
     if (!ranked && statsStore.getSnapshot().daily[daily.date]) return
+    playLever()
     let result: DailyRoll
     try {
       result = await fetchRoll(daily.date, ranked)
@@ -199,6 +201,7 @@ export function DailyPlay({ account }: { account: Account | null }) {
 
   const revealed = () => {
     setPhase("revealed")
+    if (score) playFinale(medalFor(score.total))
     for (const id of freshBadges.current) {
       const badge = ALL_BADGES.find((b) => b.id === id)!
       toast(`${badge.emoji} New badge: ${badge.name}`, {
