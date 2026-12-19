@@ -241,7 +241,7 @@ export function LineBoard({
                   <div
                     key={label}
                     className={cn(
-                      "min-w-0 rounded-lg border px-2.5 py-1.5 first:max-sm:col-span-2",
+                      "min-w-0 rounded-lg border px-2 py-1.5 first:max-sm:col-span-2 sm:px-2.5",
                       value
                         ? "border-primary/40 bg-primary/5"
                         : "border-dashed text-muted-foreground"
@@ -251,7 +251,9 @@ export function LineBoard({
                     <dd
                       className={cn(
                         "break-words",
-                        value ? "text-sm font-semibold" : "text-xs leading-5"
+                        value
+                          ? "text-sm font-semibold"
+                          : "text-xs leading-5 whitespace-nowrap"
                       )}
                     >
                       {value ??
