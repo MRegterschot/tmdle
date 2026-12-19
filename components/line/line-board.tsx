@@ -151,10 +151,10 @@ export function LineBoard({
       "Blocks",
       hints.track
         ? "Shown"
-        : over || guesses.length >= 4
+        : over || guesses.length >= 5
           ? "Unavailable"
           : null,
-      4,
+      5,
     ],
   ]
   hintSlots.sort((a, b) => a[2] - b[2])

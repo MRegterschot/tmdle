@@ -68,8 +68,8 @@ function hintSteps(map: LineAnswer): LineHints[] {
       record,
       surfaces,
       { season },
-      { year, track, thumbnail: "blurred" },
-      { thumbnail: "clear" },
+      { year, thumbnail: "blurred" },
+      { track, thumbnail: "clear" },
     ]
   }
   const [original, reused] = map.campaign.split(" + S")
@@ -81,10 +81,9 @@ function hintSteps(map: LineAnswer): LineHints[] {
     { year },
     {
       season: reused ? `${season} (reused in ${reused})` : season,
-      track,
       thumbnail: "blurred",
     },
-    { thumbnail: "clear" },
+    { track, thumbnail: "clear" },
   ]
 }
 

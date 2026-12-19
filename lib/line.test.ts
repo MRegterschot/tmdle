@@ -164,13 +164,13 @@ it("leaves the year out of EMC seasons in the search list only", () => {
 })
 
 it.each(["Fall 2026", "EMC S1 2021"])(
-  "reveals the track from the fourth miss for %s",
+  "reveals the track from the fifth miss for %s",
   (campaign) => {
     const track = { blocks: [], strips: [] }
     const map = { ...answer, campaign, track }
     for (let misses = 0; misses <= 6; misses++) {
       const hints = judge(Array(misses).fill("b"), map, options).hints
-      if (misses < 4) expect(hints).not.toHaveProperty("track")
+      if (misses < 5) expect(hints).not.toHaveProperty("track")
       else expect(hints.track).toEqual(track)
     }
   }
