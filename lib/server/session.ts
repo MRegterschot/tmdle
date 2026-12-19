@@ -12,6 +12,10 @@ export const cookieOptions = {
   path: "/",
 } as const
 
+// Where to go after signing in. A fixed list, so a link can't redirect elsewhere.
+export const returnPath = (from: string | null | undefined) =>
+  from === "/line" ? from : "/"
+
 export async function currentPlayer() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
   return token ? getStore().getSessionPlayer(token) : null

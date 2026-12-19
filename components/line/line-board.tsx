@@ -51,6 +51,7 @@ export function LineBoard({
   loadingText,
   lineRef,
   category = "seasonal",
+  actions,
   toolbar,
   gaveUp = false,
   onRetry,
@@ -70,6 +71,7 @@ export function LineBoard({
   loadingText: string
   lineRef: LineRef
   category?: LineCategory
+  actions?: ReactNode
   toolbar?: ReactNode
   gaveUp?: boolean
   onRetry: () => void
@@ -143,6 +145,11 @@ export function LineBoard({
             </Link>
           ))}
         </nav>
+        {actions && (
+          <div className="ml-auto flex items-center gap-1 sm:ml-0">
+            {actions}
+          </div>
+        )}
       </header>
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}

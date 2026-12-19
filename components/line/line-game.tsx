@@ -5,14 +5,21 @@ import { msUntilNextDaily } from "@/lib/daily"
 import {
   MAX_GUESSES,
   lineShareText,
+  type LineDaily,
   type LineProgress,
-  type LinePuzzle,
 } from "@/lib/line"
 import { Card, CardContent } from "@/components/ui/card"
 import { toast } from "@/components/ui/toaster"
+import { AccountButton } from "@/components/game/account-button"
 import { ShareButton } from "@/components/game/share-button"
+import { useAccount } from "@/components/game/use-account"
 import { LineBoard } from "@/components/line/line-board"
-import { savedLines, saveLine } from "@/components/line/line-storage"
+import { LineLeaderboardDialog } from "@/components/line/line-leaderboard-dialog"
+import {
+  removeLine,
+  savedLines,
+  saveLine,
+} from "@/components/line/line-storage"
 
 const EMPTY_PROGRESS: LineProgress = {
   results: [],
@@ -23,16 +30,56 @@ const EMPTY_PROGRESS: LineProgress = {
 
 async function getProgress(
   date: string,
-  guesses: string[]
+  guesses: string[],
+  ranked: boolean
 ): Promise<LineProgress> {
   const response = await fetch("/api/line/guess", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, guesses }),
+    body: JSON.stringify({ date, guesses, ranked }),
   })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.error ?? "Couldn't check your guess")
+  if (!response.ok)
+    throw new Error(data.error ?? "Couldn't check your guess", {
+      cause: response.status,
+    })
   return data
+}
+
+// This browser keeps guest games, the server keeps an account's. Signing in takes today's
+// guest game along, unless the account already has one.
+async function restoreProgress(daily: LineDaily): Promise<LineProgress> {
+  const { date, ranked, progress } = daily
+  const guesses = savedLines()[date]?.guesses ?? []
+  const restored =
+    progress ??
+    (guesses.length ? await getProgress(date, guesses, ranked) : EMPTY_PROGRESS)
+  if (ranked && guesses.length) removeLine(date)
+  return restored
+}
+
+function RankedNote({ ranked, over }: { ranked: boolean; over: boolean }) {
+  return (
+    <p className="text-center text-xs text-muted-foreground">
+      {ranked ? (
+        over ? (
+          "This game counts for the leaderboard."
+        ) : (
+          "Your guesses are saved to your account and count for the leaderboard."
+        )
+      ) : (
+        <>
+          <a
+            href="/api/auth/login?from=/line"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Sign in with Trackmania
+          </a>{" "}
+          to put this game on the leaderboard. Guest games don&apos;t count.
+        </>
+      )}
+    </p>
+  )
 }
 
 function Countdown() {
@@ -62,7 +109,8 @@ const prettyDate = (date: string) =>
   })
 
 export function LineGame() {
-  const [puzzle, setPuzzle] = useState<LinePuzzle | null>(null)
+  const account = useAccount()
+  const [puzzle, setPuzzle] = useState<LineDaily | null>(null)
   const [progress, setProgress] = useState<LineProgress>(EMPTY_PROGRESS)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -78,11 +126,8 @@ export function LineGame() {
         const data = await response.json()
         if (!response.ok)
           throw new Error(data.error ?? "Couldn't load today's line")
-        const daily = data as LinePuzzle
-        const guesses = savedLines()[daily.date]?.guesses ?? []
-        const restored = guesses.length
-          ? await getProgress(daily.date, guesses)
-          : EMPTY_PROGRESS
+        const daily = data as LineDaily
+        const restored = await restoreProgress(daily)
         if (cancelled) return
         setProgress(restored)
         setPuzzle(daily)
@@ -116,8 +161,9 @@ export function LineGame() {
     setPending(true)
     try {
       const nextGuesses = [...guesses, uid]
-      const next = await getProgress(puzzle.date, nextGuesses)
-      saveLine(puzzle.date, { guesses: nextGuesses, status: next.status })
+      const next = await getProgress(puzzle.date, nextGuesses, puzzle.ranked)
+      if (!puzzle.ranked)
+        saveLine(puzzle.date, { guesses: nextGuesses, status: next.status })
       setProgress(next)
       const result = next.results.at(-1)
       setAnnouncement(
@@ -129,6 +175,11 @@ export function LineGame() {
         description:
           error instanceof Error ? error.message : "Try again in a moment.",
       })
+      // Another tab played on, or this one was left open past midnight
+      if (error instanceof Error && error.cause === 409) {
+        setPuzzle(null)
+        setAttempt((value) => value + 1)
+      }
       return false
     } finally {
       submitting.current = false
@@ -146,6 +197,15 @@ export function LineGame() {
       announcement={announcement}
       badge={
         puzzle ? `Line #${puzzle.number} · ${prettyDate(puzzle.date)}` : ""
+      }
+      actions={
+        <>
+          <LineLeaderboardDialog signedIn={!!account?.user} />
+          <AccountButton account={account} from="/line" />
+        </>
+      }
+      playingActions={
+        puzzle && <RankedNote ranked={puzzle.ranked} over={false} />
       }
       description="One map for everyone. Six guesses. A new hint after each miss."
       loadingText="Loading today's line…"
@@ -173,6 +233,7 @@ export function LineGame() {
               <ShareButton
                 getText={() => lineShareText(puzzle.number, progress)}
               />
+              <RankedNote ranked={puzzle.ranked} over />
               <Countdown />
             </CardContent>
           </Card>

@@ -9,7 +9,15 @@ import type {
   LeaderboardEntry,
   DailyRoll,
 } from "@/lib/leaderboard"
-import type { LinePoint, LineRef, MapOption } from "@/lib/line"
+import {
+  MAX_GUESSES,
+  type LineLeaderboard,
+  type LineLeaderboardEntry,
+  type LinePoint,
+  type LineProgress,
+  type LineRef,
+  type MapOption,
+} from "@/lib/line"
 import { scoreDaily } from "@/lib/scoring"
 import { sharePath } from "@/lib/share"
 import type { TmxMap } from "@/lib/tmx"
@@ -63,6 +71,14 @@ const SCHEMA = `
     data TEXT NOT NULL,
     clear BLOB NOT NULL,
     blurred BLOB NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS line_games (
+    date TEXT NOT NULL,
+    account_id TEXT NOT NULL REFERENCES players ON DELETE CASCADE,
+    guesses TEXT NOT NULL,
+    status TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (date, account_id)
   ) STRICT;
   CREATE TABLE IF NOT EXISTS line_options (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -238,6 +254,80 @@ export function createStore(path: string) {
     lineOptions(): MapOption[] {
       const row = db.prepare("SELECT maps FROM line_options").get()
       return row ? JSON.parse(String(row.maps)) : []
+    },
+
+    // Guesses of an account's daily game, null before the first one.
+    getLineGame(accountId: string, date: string): string[] | null {
+      const row = db
+        .prepare(
+          "SELECT guesses FROM line_games WHERE account_id = ? AND date = ?"
+        )
+        .get(accountId, date)
+      return row ? JSON.parse(String(row.guesses)) : null
+    },
+
+    saveLineGame(
+      accountId: string,
+      date: string,
+      guesses: string[],
+      status: LineProgress["status"],
+      now = Date.now()
+    ) {
+      db.prepare(
+        `INSERT INTO line_games VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (date, account_id) DO UPDATE SET
+           guesses = excluded.guesses, status = excluded.status,
+           updated_at = excluded.updated_at`
+      ).run(date, accountId, JSON.stringify(guesses), status, now)
+    },
+
+    // Finished games only. Equal points share a rank; who finished first is listed first.
+    getLineLeaderboard(
+      board: Board,
+      date: string,
+      accountId: string | null
+    ): LineLeaderboard {
+      const rows = db
+        .prepare(
+          `WITH games AS (
+             SELECT account_id, updated_at, status = 'won' AS won,
+                    json_array_length(guesses) AS guesses
+             FROM line_games
+             WHERE status <> 'playing' AND (?1 = 'all' OR date = ?2)
+           ), totals AS (
+             SELECT account_id, SUM(won * (?5 + 1 - guesses)) AS points,
+                    COUNT(*) AS days, SUM(won) AS wins,
+                    MAX(CASE WHEN won THEN guesses END) AS guesses,
+                    MAX(updated_at) AS finished
+             FROM games GROUP BY account_id
+           ), ranked AS (
+             SELECT *, RANK() OVER (ORDER BY points DESC) AS rank,
+                    ROW_NUMBER() OVER (
+                      ORDER BY points DESC, finished, account_id
+                    ) AS pos,
+                    COUNT(*) OVER () AS players
+             FROM totals
+           )
+           SELECT r.*, p.name FROM ranked r JOIN players p USING (account_id)
+           WHERE r.pos <= ?3 OR r.account_id = ?4
+           ORDER BY r.pos`
+        )
+        .all(board, date, TOP, accountId, MAX_GUESSES)
+      const toEntry = (r: (typeof rows)[number]): LineLeaderboardEntry => ({
+        rank: Number(r.rank),
+        name: String(r.name),
+        points: Number(r.points),
+        guesses: r.guesses === null ? null : Number(r.guesses),
+        days: Number(r.days),
+        wins: Number(r.wins),
+        isMe: r.account_id === accountId,
+      })
+      const me = rows.find((r) => r.account_id === accountId)
+      return {
+        entries: rows.filter((r) => Number(r.pos) <= TOP).map(toEntry),
+        me: me ? toEntry(me) : null,
+        players: Number(rows[0]?.players ?? 0),
+      }
     },
 
     getLeaderboard(

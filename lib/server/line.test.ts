@@ -309,3 +309,56 @@ describe("freeplay rounds", () => {
     expect(download).toHaveBeenCalledTimes(2)
   })
 })
+
+describe("account progress", () => {
+  beforeEach(() => {
+    db.savePlayer({ accountId: "p1", name: "Player" })
+  })
+
+  it("saves progress, accepts a guest game's guesses, and allows retries", () => {
+    expect(server.accountProgress("p1", "2026-12-19")).toBeNull()
+    const progress = server.playForAccount("p1", "2026-12-19", ["1", "2"])
+    expect(progress).toMatchObject({
+      status: "playing",
+      results: [{ uid: "1" }, { uid: "2" }],
+    })
+    expect(db.getLineGame("p1", "2026-12-19")).toEqual(["1", "2"])
+    expect(server.accountProgress("p1", "2026-12-19")).toEqual(progress)
+    expect(server.playForAccount("p1", "2026-12-19", ["1", "2"])).toEqual(
+      progress
+    )
+    expect(
+      server.playForAccount("p1", "2026-12-19", ["1", "2", "0"])
+    ).toMatchObject({ status: "won" })
+    expect(server.accountProgress("p1", "2026-12-19")?.status).toBe("won")
+  })
+
+  it.each([["2", "1"], ["1"], []])(
+    "rejects changed or dropped guesses: %j",
+    (...guesses) => {
+      server.playForAccount("p1", "2026-12-19", ["1", "2"])
+      expect(server.playForAccount("p1", "2026-12-19", guesses)).toBe("stale")
+      expect(db.getLineGame("p1", "2026-12-19")).toEqual(["1", "2"])
+    }
+  )
+
+  it.each([["unknown"], ["0", "1"]])(
+    "rejects invalid guesses without saving: %j",
+    (...guesses) => {
+      expect(server.playForAccount("p1", "2026-12-19", guesses)).toBe("invalid")
+      expect(db.getLineGame("p1", "2026-12-19")).toBeNull()
+    }
+  )
+
+  it("rejects starting yesterday but lets an existing game finish after midnight", () => {
+    server.playForAccount("p1", "2026-12-19", ["1"])
+    db.savePlayer({ accountId: "p2", name: "Other" })
+    vi.setSystemTime(new Date("2026-12-20T12:00:00Z"))
+    expect(server.playForAccount("p2", "2026-12-19", ["0"])).toBe("stale")
+    expect(db.getLineGame("p2", "2026-12-19")).toBeNull()
+    expect(server.playForAccount("p1", "2026-12-19", ["1", "0"])).toMatchObject(
+      { status: "won" }
+    )
+    expect(db.getLineGame("p1", "2026-12-19")).toEqual(["1", "0"])
+  })
+})

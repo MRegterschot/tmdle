@@ -254,3 +254,98 @@ it("keeps stable map IDs and first data, separate from daily lines", () => {
     thumbnails.clear
   )
 })
+
+describe("account line games", () => {
+  it("replaces guesses and keeps accounts and dates separate", () => {
+    const db = store()
+    for (const accountId of ["a", "b"])
+      db.savePlayer({ accountId, name: accountId })
+    expect(db.getLineGame("a", "2026-12-19")).toBeNull()
+    db.saveLineGame("a", "2026-12-19", ["1"], "playing")
+    expect(db.getLineGame("a", "2026-12-19")).toEqual(["1"])
+    db.saveLineGame("a", "2026-12-19", ["1", "0"], "won")
+    db.saveLineGame("b", "2026-12-19", ["2"], "playing")
+    db.saveLineGame("a", "2026-12-20", ["3"], "playing")
+    expect(db.getLineGame("a", "2026-12-19")).toEqual(["1", "0"])
+    expect(db.getLineGame("b", "2026-12-19")).toEqual(["2"])
+    expect(db.getLineGame("a", "2026-12-20")).toEqual(["3"])
+  })
+
+  it("scores finished games, filters dates, and totals days and wins", () => {
+    const db = store()
+    for (const accountId of ["winner", "loser", "playing"])
+      db.savePlayer({ accountId, name: accountId })
+    db.saveLineGame("winner", "2026-12-18", ["0"], "won")
+    db.saveLineGame("winner", "2026-12-19", ["1", "0"], "won")
+    db.saveLineGame("winner", "2026-12-20", ["1"], "playing")
+    db.saveLineGame("loser", "2026-12-18", ["0"], "won")
+    db.saveLineGame(
+      "loser",
+      "2026-12-19",
+      ["1", "2", "3", "4", "5", "6"],
+      "lost"
+    )
+    db.saveLineGame("playing", "2026-12-19", ["1"], "playing")
+    const today = db.getLineLeaderboard("today", "2026-12-19", "winner")
+    expect(today.players).toBe(2)
+    expect(today.entries).toMatchObject([
+      { name: "winner", points: 5, guesses: 2, days: 1, wins: 1, isMe: true },
+      { name: "loser", points: 0, guesses: null, days: 1, wins: 0 },
+    ])
+    expect(today.me).toEqual(today.entries[0])
+    expect(
+      db.getLineLeaderboard("all", "2026-12-19", null).entries
+    ).toMatchObject([
+      { name: "winner", points: 11, days: 2, wins: 2 },
+      { name: "loser", points: 6, days: 2, wins: 1 },
+    ])
+  })
+
+  it("shares ranks and orders tied players by finish time", () => {
+    const db = store()
+    for (const accountId of ["a", "b", "c"])
+      db.savePlayer({ accountId, name: accountId })
+    db.saveLineGame("a", "2026-12-19", ["0"], "won", 200)
+    db.saveLineGame("b", "2026-12-19", ["0"], "won", 100)
+    db.saveLineGame("c", "2026-12-19", ["1", "0"], "won", 50)
+    for (const board of ["today", "all"] as const)
+      expect(
+        db.getLineLeaderboard(board, "2026-12-19", null).entries
+      ).toMatchObject([
+        { name: "b", rank: 1, points: 6 },
+        { name: "a", rank: 1, points: 6 },
+        { name: "c", rank: 3, points: 5 },
+      ])
+  })
+
+  it.each(["today", "all"] as const)(
+    "limits %s to 50 but returns me and the full count",
+    (board) => {
+      const db = store()
+      for (let i = 0; i < 51; i++) {
+        const accountId = `p${i}`
+        db.savePlayer({ accountId, name: accountId })
+        db.saveLineGame(
+          accountId,
+          "2026-12-19",
+          i ? ["0"] : ["1", "0"],
+          "won",
+          i
+        )
+      }
+      const result = db.getLineLeaderboard(board, "2026-12-19", "p0")
+      expect(result.entries).toHaveLength(50)
+      expect(result.entries.every((entry) => !entry.isMe)).toBe(true)
+      expect(result.me).toMatchObject({ name: "p0", rank: 51, isMe: true })
+      expect(result.players).toBe(51)
+    }
+  )
+
+  it.each(["today", "all"] as const)("returns an empty %s board", (board) => {
+    expect(store().getLineLeaderboard(board, "2026-12-19", null)).toEqual({
+      entries: [],
+      me: null,
+      players: 0,
+    })
+  })
+})

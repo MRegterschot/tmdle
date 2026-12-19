@@ -33,7 +33,17 @@ function load(): LineStorage {
 export const savedLines = () => (cache ??= load())
 
 export function saveLine(date: string, value: SavedLine) {
-  cache = { ...savedLines(), [date]: value }
+  store({ ...savedLines(), [date]: value })
+}
+
+export function removeLine(date: string) {
+  const rest = { ...savedLines() }
+  delete rest[date]
+  store(rest)
+}
+
+function store(lines: LineStorage) {
+  cache = lines
   try {
     window.localStorage.setItem(KEY, JSON.stringify(cache))
   } catch {

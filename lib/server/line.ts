@@ -262,3 +262,31 @@ export function checkGuesses(body: {
   const gaveUp = "id" in ref && body.gaveUp === true
   return { ref, progress: judge(guesses, answer, options, gaveUp) }
 }
+
+// An account's game of a daily, null before the first guess.
+export function accountProgress(accountId: string, date: string) {
+  const guesses = getStore().getLineGame(accountId, date)
+  return guesses && (checkGuesses({ date, guesses })?.progress ?? null)
+}
+
+// Judges and saves an account's daily guesses. They can only add to the saved ones, so a
+// guess can't be taken back. "stale" when they don't, or when the daily is over.
+export function playForAccount(
+  accountId: string,
+  date: unknown,
+  guesses: unknown
+): LineProgress | "invalid" | "stale" {
+  const checked = checkGuesses({ date, guesses })
+  if (!checked || !("date" in checked.ref)) return "invalid"
+  const store = getStore()
+  const day = checked.ref.date
+  const saved = store.getLineGame(accountId, day)
+  const { progress } = checked
+  const uids = progress.results.map((r) => r.uid)
+  // A game started in time may be finished after midnight
+  if (!saved && day !== dailyDate()) return "stale"
+  if (saved?.some((uid, i) => uid !== uids[i])) return "stale"
+  if (uids.length > (saved?.length ?? 0))
+    store.saveLineGame(accountId, day, uids, progress.status)
+  return progress
+}

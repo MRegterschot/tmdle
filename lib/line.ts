@@ -61,6 +61,35 @@ export interface LinePuzzle {
   options: MapOption[]
 }
 
+// Response of GET /api/line
+export interface LineDaily extends LinePuzzle {
+  // Signed in, so guesses are saved to the account and count for the leaderboard
+  ranked: boolean
+  // The account's game so far
+  progress: LineProgress | null
+}
+
+export interface LineLeaderboardEntry {
+  rank: number
+  name: string
+  // 6 for a win on the first guess down to 1 on the sixth, 0 for a loss; summed on "all"
+  points: number
+  // Guesses of a win, null for a loss. Only meaningful on "today".
+  guesses: number | null
+  // Finished games and how many of those were won
+  days: number
+  wins: number
+  isMe: boolean
+}
+
+// Response of GET /api/line/leaderboard?board=today|all
+export interface LineLeaderboard {
+  entries: LineLeaderboardEntry[]
+  // The signed-in player's own row, also when it's outside the top entries
+  me: LineLeaderboardEntry | null
+  players: number
+}
+
 // A freeplay round. The ID says nothing about which map it is.
 export interface LineRound {
   id: string

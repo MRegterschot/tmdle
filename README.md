@@ -22,6 +22,8 @@ At `/line`, everyone gets the same puzzle each day: a 3D line showing where the 
 
 Freeplay at `/line/free` has the same rules, as often as you like, in two categories: all official seasonal campaigns, and EMC seasons 1 to 8. For EMC maps the year unlocks before the season, and the first letter of the name comes with the blurred thumbnail. Maps don't repeat until you've had them all, and today's daily map is left out. A line is fetched from Nadeo the first time its map comes up and stored for reuse.
 
+Signed-in players have their daily guesses saved to their account, so a game can't be restarted and continues on another device. Their finished games count for the Line leaderboard: 6 points for a win on the first guess down to 1 on the sixth, and 0 for a loss. Guests keep their game in the browser and don't count; signing in takes today's guest game along. Nothing stops a player from looking up the answer as a guest in another browser first.
+
 The first visitor of the day triggers the daily's build: the server picks a random map that hasn't been used, downloads its world record replay and stores the line in SQLite. Requests to Nadeo are limited to two per second.
 
 ## Scoring
@@ -169,7 +171,7 @@ Badges add flat bonus points. Besides map stats they reward pure coincidence: th
 - Trackmania Exchange API called from the server only.
 - `localStorage` stores stats and badge collection.
 - Trackmania (Nadeo) OAuth for accounts. `/api/roll` gives each account one roll per day, stored on the server. Guests get one per browser per day, tracked with a cookie, and don't count for the leaderboard.
-- SQLite (`node:sqlite`) stores players, sessions and ranked dailies in `data/tmdle.db`, a Docker volume in production.
+- SQLite (`node:sqlite`) stores players, sessions, ranked dailies and Line games in `data/tmdle.db`, a Docker volume in production.
 
 ## Configuration
 
