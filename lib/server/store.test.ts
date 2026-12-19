@@ -1,13 +1,42 @@
 import { describe, expect, it } from "vitest"
 
 import { createStore, SESSION_DAYS } from "@/lib/server/store"
+import { scoreDaily } from "@/lib/scoring"
+import { sharePath } from "@/lib/share"
 import type { TmxMap } from "@/lib/tmx"
 
 const store = () => {
   return createStore(":memory:")
 }
 const map = (id: number, name = `Map ${id}`, gbx = name) =>
-  ({ MapId: id, Name: name, GbxMapName: gbx }) as TmxMap
+  ({
+    MapId: id,
+    Name: name,
+    GbxMapName: gbx,
+    Authors: [],
+    Tags: [],
+    UploadedAt: "2023-01-01T00:00:00",
+    UpdatedAt: "2023-01-01T00:00:00",
+    Length: 40_000,
+    AwardCount: 0,
+    DownloadCount: 0,
+    CommentCount: 0,
+    OnlineWR: null,
+    VehicleName: "CarSport",
+    Mood: "Day",
+    MapType: "TM_Race",
+    Difficulty: 1,
+    AuthorBeaten: false,
+    OnlineRecordCount: 0,
+    ReplayCount: 0,
+    VideoCount: 0,
+    Images: [],
+    HasThumbnail: false,
+    Medals: { Author: 40_000 },
+    EmbeddedObjectsCount: 0,
+    DisplayCost: 0,
+    Laps: 1,
+  }) as TmxMap
 
 describe("SQLite store", () => {
   it("creates players and updates their display name", () => {
@@ -67,6 +96,31 @@ describe("SQLite store", () => {
     expect(db.getLeaderboard("all", "2026-12-11", null).entries).toMatchObject([
       { score: 1200, days: 2, mapId: 2, mapName: "Map 2" },
     ])
+  })
+
+  it("links each row to the roll it shows, scored on the day it was rolled", () => {
+    const db = store()
+    db.savePlayer({ accountId: "p1", name: "Player" })
+    db.saveDaily("p1", "2026-12-01", 700, map(1))
+    db.saveDaily("p1", "2026-12-11", 500, map(2))
+    const path = (board: "today" | "all") =>
+      db.getLeaderboard(board, "2026-12-11", null).entries[0].rollPath
+    expect(path("today")).toBe(sharePath(2, scoreDaily(map(2), "2026-12-11")))
+    expect(path("all")).toBe(sharePath(1, scoreDaily(map(1), "2026-12-01")))
+  })
+
+  it("finds the rolls of a map", () => {
+    const db = store()
+    db.savePlayer({ accountId: "p1", name: "One" })
+    db.savePlayer({ accountId: "p2", name: "Two" })
+    db.saveDaily("p1", "2026-12-10", 500, map(1))
+    db.saveDaily("p2", "2026-12-11", 500, map(1))
+    db.saveDaily("p1", "2026-12-11", 500, map(2))
+    expect(db.getMapRolls(1)).toEqual([
+      { player: "Two", date: "2026-12-11", map: map(1) },
+      { player: "One", date: "2026-12-10", map: map(1) },
+    ])
+    expect(db.getMapRolls(3)).toEqual([])
   })
 
   it("uses competition ranks for ties", () => {

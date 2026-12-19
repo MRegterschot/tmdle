@@ -10,6 +10,8 @@ import type {
   DailyRoll,
 } from "@/lib/leaderboard"
 import type { LinePoint, MapOption } from "@/lib/line"
+import { scoreDaily } from "@/lib/scoring"
+import { sharePath } from "@/lib/share"
 import type { TmxMap } from "@/lib/tmx"
 
 export interface Player {
@@ -42,6 +44,7 @@ const SCHEMA = `
     map TEXT NOT NULL,
     PRIMARY KEY (date, account_id)
   ) STRICT;
+  CREATE INDEX IF NOT EXISTS dailies_map ON dailies (map ->> '$.MapId');
   CREATE TABLE IF NOT EXISTS lines (
     date TEXT PRIMARY KEY,
     map_uid TEXT NOT NULL,
@@ -134,6 +137,21 @@ export function createStore(path: string) {
       return getDaily(accountId, date)!
     },
 
+    // Every ranked roll of one map, newest first.
+    getMapRolls: (mapId: number) =>
+      db
+        .prepare(
+          `SELECT d.date, d.map, p.name
+           FROM dailies d JOIN players p USING (account_id)
+           WHERE d.map ->> '$.MapId' = ? ORDER BY d.date DESC`
+        )
+        .all(mapId)
+        .map((r) => ({
+          player: String(r.name),
+          date: String(r.date),
+          map: JSON.parse(String(r.map)) as TmxMap,
+        })),
+
     getLine(date: string): StoredLine | null {
       const row = db.prepare("SELECT data FROM lines WHERE date = ?").get(date)
       return row ? JSON.parse(String(row.data)) : null
@@ -184,12 +202,12 @@ export function createStore(path: string) {
       date: string,
       accountId: string | null
     ): Leaderboard {
-      // SQLite takes the bare `map` column from the row that holds MAX(score)
+      // SQLite takes the bare `map` and `date` columns from the row that holds MAX(score)
       const rows = db
         .prepare(
           `WITH totals AS (
              SELECT account_id, SUM(score) AS total, COUNT(*) AS days,
-                    MAX(score) AS best, map
+                    MAX(score) AS best, map, date
              FROM dailies WHERE (?1 = 'all' OR date = ?2)
              GROUP BY account_id
            ), ranked AS (
@@ -199,6 +217,7 @@ export function createStore(path: string) {
              FROM totals
            )
            SELECT r.account_id, r.rank, r.pos, r.players, r.total, r.days, p.name,
+                  r.map, r.date,
                   r.map ->> '$.MapId' AS map_id,
                   COALESCE(NULLIF(r.map ->> '$.GbxMapName', ''), r.map ->> '$.Name') AS map_name
            FROM ranked r JOIN players p USING (account_id)
@@ -213,6 +232,10 @@ export function createStore(path: string) {
         days: Number(r.days),
         mapId: Number(r.map_id),
         mapName: String(r.map_name),
+        rollPath: sharePath(
+          Number(r.map_id),
+          scoreDaily(JSON.parse(String(r.map)), String(r.date))
+        ),
         isMe: r.account_id === accountId,
       })
       const me = rows.find((r) => r.account_id === accountId)

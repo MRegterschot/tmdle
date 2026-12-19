@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { MedalIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -65,7 +66,7 @@ export function LeaderboardDialog({ signedIn }: { signedIn: boolean }) {
       <DialogContent className="max-w-xl p-4 sm:p-6">
         <DialogTitle>Leaderboard</DialogTitle>
         <DialogDescription>
-          Compare daily scores and all time points.
+          Select a player to see their roll, or their best one on all time.
         </DialogDescription>
         <div className="mt-4 flex justify-center">
           <SegmentedControl
@@ -156,7 +157,13 @@ export function LeaderboardDialog({ signedIn }: { signedIn: boolean }) {
                             className="max-w-0 truncate py-2 pr-2 font-medium"
                             title={entry.name}
                           >
-                            {entry.name}
+                            <Link
+                              href={entry.rollPath}
+                              prefetch={false}
+                              className="block truncate underline-offset-4 hover:underline"
+                            >
+                              {entry.name}
+                            </Link>
                           </td>
                           <td className="max-w-0 truncate py-2 pr-2">
                             <a

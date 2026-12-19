@@ -12,6 +12,8 @@ export interface LeaderboardEntry {
   // The rolled map on "today", the player's best map on "all"
   mapId: number
   mapName: string
+  // Page of that map's roll, the same link the player can share
+  rollPath: string
   isMe: boolean
 }
 

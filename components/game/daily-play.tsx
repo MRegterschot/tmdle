@@ -9,7 +9,6 @@ import { categoryGrid, dailyShareText } from "@/lib/share"
 import { ALL_BADGES, medalFor, scoreDaily } from "@/lib/scoring"
 import { playFinale, playLever } from "@/lib/sounds"
 import { bestDaily, dailyStreak, statsStore } from "@/lib/storage"
-import { stripTmFormat } from "@/lib/tm-format"
 import { thumbnailUrl, type TmxMap } from "@/lib/tmx"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -287,7 +286,6 @@ export function DailyPlay({ account }: { account: Account | null }) {
                   dailyShareText({
                     number: daily.number,
                     score,
-                    mapName: stripTmFormat(map.GbxMapName || map.Name),
                     mapId: map.MapId,
                   })
                 }

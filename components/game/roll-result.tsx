@@ -44,11 +44,12 @@ export function RollResult({
   const shownBadges = Math.max(0, step - score.categories.length)
   const revealing = step < steps
 
-  const target =
-    score.categories
-      .slice(0, shownCategories)
-      .reduce((s, c) => s + c.points, 0) +
-    score.badges.slice(0, shownBadges).reduce((s, b) => s + b.points, 0)
+  const target = revealing
+    ? score.categories
+        .slice(0, shownCategories)
+        .reduce((s, c) => s + c.points, 0) +
+      score.badges.slice(0, shownBadges).reduce((s, b) => s + b.points, 0)
+    : score.total
   const total = useCountUp(target, stagger ? Math.min(stagger, 700) : 900)
   const authors = map.Authors?.map((a) => a.User.Name).join(", ") || "Unknown"
 
@@ -170,7 +171,7 @@ export function RollResult({
             <span className="text-muted-foreground">
               {revealing
                 ? "…"
-                : score.badges.length
+                : score.badgeTotal
                   ? `+${score.badgeTotal.toLocaleString("en")}`
                   : "none this time"}
             </span>

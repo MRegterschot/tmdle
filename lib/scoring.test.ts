@@ -8,6 +8,7 @@ import {
   scoreCategories,
   scoreMap,
 } from "@/lib/scoring"
+import { CATEGORY_LABELS } from "@/lib/share"
 import type { TmxMap } from "@/lib/tmx"
 
 const now = Date.UTC(2024, 0, 1)
@@ -194,4 +195,10 @@ describe("score totals and medals", () => {
   ] as const)("daily medal at %i", (total, id) => {
     expect(medalFor(total)?.id ?? null).toBe(id)
   })
+})
+
+it("keeps the shared link's category labels in scoring order", () => {
+  expect(scoreCategories(makeMap(), now).map((c) => c.label)).toEqual(
+    CATEGORY_LABELS
+  )
 })
