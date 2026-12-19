@@ -20,7 +20,7 @@ Thresholds were tuned on about 5,200 random TMX maps.
 
 At `/line`, everyone gets the same puzzle each day: a 3D line showing where the world record run drove on an official campaign map. You have six guesses. A wrong guess tells you whether the map is from the right season, and unlocks the next hint: the world record time, the season, the year, a blurred thumbnail and finally the clear one.
 
-Freeplay at `/line/free` has the same rules, as often as you like, in two categories: all official seasonal campaigns, and EMC seasons 1 to 8. For EMC maps the year unlocks before the season, and the first letter of the name comes with the blurred thumbnail. Maps don't repeat until you've had them all, and today's daily map is left out. A line is fetched from Nadeo the first time its map comes up and stored for reuse.
+Freeplay at `/line/free` has the same rules, as often as you like, in two categories: all official seasonal campaigns, and EMC seasons 1 to 8. For EMC maps the year unlocks before the season. Maps don't repeat until you've had them all, and today's daily map is left out. A line is fetched from Nadeo the first time its map comes up and stored for reuse.
 
 Signed-in players have their daily guesses saved to their account, so a game can't be restarted and continues on another device. Their finished games count for the Line leaderboard: 6 points for a win on the first guess down to 1 on the sixth, and 0 for a loss. Guests keep their game in the browser and don't count; signing in takes today's guest game along. Nothing stops a player from looking up the answer as a guest in another browser first.
 

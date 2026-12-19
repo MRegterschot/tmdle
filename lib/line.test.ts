@@ -124,8 +124,8 @@ describe("EMC maps", () => {
     [1, { record: 48072 }],
     [2, { record: 48072, year: "2021" }],
     [3, { record: 48072, year: "2021", season: "1 (reused in 7)" }],
-    [4, { initial: "L", thumbnail: "blurred" }],
-    [5, { initial: "L", thumbnail: "clear" }],
+    [4, { thumbnail: "blurred" }],
+    [5, { thumbnail: "clear" }],
   ])("unlocks the year before the season: %i misses", (misses, expected) => {
     const answer = { ...label, record: 48072 }
     const { hints } = judge(Array(misses).fill("s"), answer, maps)

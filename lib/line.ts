@@ -44,12 +44,11 @@ function hintSteps(map: MapOption & { record: number }): LineHints[] {
   const [original, reused] = map.campaign.split(" + S")
   const [, code, year] = original.split(" ")
   const season = code.slice(1)
-  const initial = map.name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
   return [
     record,
     { year },
     { season: reused ? `${season} (reused in ${reused})` : season },
-    { initial, thumbnail: "blurred" },
+    { thumbnail: "blurred" },
     { thumbnail: "clear" },
   ]
 }
@@ -106,8 +105,6 @@ export interface LineHints {
   record?: number
   season?: string
   year?: string
-  // First letter of the name, only for EMC maps
-  initial?: string
   thumbnail?: "blurred" | "clear"
 }
 

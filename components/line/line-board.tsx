@@ -99,7 +99,6 @@ export function LineBoard({
     ["Blurred thumbnail", hints.thumbnail ? "Unlocked" : null, 4],
     ["Clear thumbnail", hints.thumbnail === "clear" ? "Unlocked" : null, 5],
   ]
-  if (isEmc) hintSlots.splice(3, 0, ["First letter", hints.initial, 4])
   hintSlots.sort((a, b) => a[2] - b[2])
 
   return (
