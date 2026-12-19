@@ -10,7 +10,13 @@ import {
 } from "@/lib/line"
 import { SITE_URL } from "@/lib/site"
 
-const answer = { uid: "a", name: "01", campaign: "Fall 2026", record: 12345 }
+const answer = {
+  uid: "a",
+  name: "01",
+  campaign: "Fall 2026",
+  record: 12345,
+  holder: "Driver",
+}
 const options = new Map<string, MapOption>([
   ["a", answer],
   ["b", { uid: "b", name: "02", campaign: "Fall 2026" }],
@@ -20,14 +26,28 @@ const options = new Map<string, MapOption>([
 describe("line judging", () => {
   it.each([
     {},
-    { record: 12345 },
-    { record: 12345, season: "Fall" },
-    { record: 12345, season: "Fall", year: "2026" },
-    { record: 12345, season: "Fall", year: "2026", thumbnail: "blurred" },
-    { record: 12345, season: "Fall", year: "2026", thumbnail: "clear" },
+    { record: 12345, holder: "Driver" },
+    { record: 12345, holder: "Driver", season: "Fall" },
+    { record: 12345, holder: "Driver", season: "Fall", year: "2026" },
+    {
+      record: 12345,
+      holder: "Driver",
+      season: "Fall",
+      year: "2026",
+      thumbnail: "blurred",
+    },
+    {
+      record: 12345,
+      holder: "Driver",
+      season: "Fall",
+      year: "2026",
+      thumbnail: "clear",
+    },
   ])("unlocks hints in order: %j", (hints) => {
+    // The record and its holder unlock together
     const misses =
-      Object.keys(hints).length + (hints.thumbnail === "clear" ? 1 : 0)
+      Object.keys(hints).filter((key) => key !== "holder").length +
+      (hints.thumbnail === "clear" ? 1 : 0)
     const result = judge(Array(misses).fill("b"), answer, options)
     expect(result.hints).toEqual(hints)
     expect(result.status).toBe("playing")
@@ -49,6 +69,7 @@ describe("line judging", () => {
     })
     expect(result.hints).toEqual({
       record: 12345,
+      holder: "Driver",
       season: "Fall",
       year: "2026",
       thumbnail: "clear",
@@ -64,6 +85,7 @@ describe("line judging", () => {
     expect(result.answer?.uid).toBe("a")
     expect(result.hints).toEqual({
       record: 12345,
+      holder: "Driver",
       season: "Fall",
       year: "2026",
       thumbnail: "clear",
@@ -94,6 +116,7 @@ describe("freeplay helpers", () => {
       })
       expect(result.hints).toEqual({
         record: 12345,
+        holder: "Driver",
         season: "Fall",
         year: "2026",
         thumbnail: "clear",
@@ -121,13 +144,21 @@ describe("EMC maps", () => {
   ])
 
   it.each([
-    [1, { record: 48072 }],
-    [2, { record: 48072, year: "2021" }],
-    [3, { record: 48072, year: "2021", season: "1 (reused in 7)" }],
+    [1, { record: 48072, holder: "Driver" }],
+    [2, { record: 48072, holder: "Driver", year: "2021" }],
+    [
+      3,
+      {
+        record: 48072,
+        holder: "Driver",
+        year: "2021",
+        season: "1 (reused in 7)",
+      },
+    ],
     [4, { thumbnail: "blurred" }],
     [5, { thumbnail: "clear" }],
   ])("unlocks the year before the season: %i misses", (misses, expected) => {
-    const answer = { ...label, record: 48072 }
+    const answer = { ...label, record: 48072, holder: "Driver" }
     const { hints } = judge(Array(misses).fill("s"), answer, maps)
     if (misses < 4) expect(hints).toEqual(expected)
     else expect(hints).toMatchObject(expected)

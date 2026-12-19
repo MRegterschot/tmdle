@@ -17,6 +17,13 @@ export interface MapOption {
   campaign: string
 }
 
+export interface LineAnswer extends MapOption {
+  // World record in milliseconds
+  record: number
+  // Who drove it; missing if the name couldn't be looked up
+  holder?: string
+}
+
 export const categoryOf = (map: MapOption): LineCategory =>
   map.campaign.startsWith("EMC ") ? "emc" : "seasonal"
 
@@ -29,8 +36,8 @@ export const searchLabel = (map: MapOption) =>
 
 // What each miss unlocks, in order. A season gives away its year for EMC maps,
 // so there the year comes first.
-function hintSteps(map: MapOption & { record: number }): LineHints[] {
-  const record = { record: map.record }
+function hintSteps(map: LineAnswer): LineHints[] {
+  const record = { record: map.record, holder: map.holder }
   if (categoryOf(map) === "seasonal") {
     const [season, year] = map.campaign.split(" ")
     return [
@@ -103,6 +110,7 @@ export type LineRef = { date: string } | { id: string }
 export interface LineHints {
   // World record in milliseconds
   record?: number
+  holder?: string
   season?: string
   year?: string
   thumbnail?: "blurred" | "clear"
@@ -139,7 +147,7 @@ export const lineThumbnailUrl = (
 // Judges a whole game at once, so the server keeps no per-player state.
 export function judge(
   guesses: string[],
-  answer: MapOption & { record: number },
+  answer: LineAnswer,
   options: Map<string, MapOption>,
   gaveUp = false
 ): LineProgress {

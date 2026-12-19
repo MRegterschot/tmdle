@@ -34,6 +34,12 @@ async function request(url: string, init: RequestInit = {}) {
   return res
 }
 
+export interface Run {
+  accountId: string
+  time: number
+  url: string
+}
+
 export const download = async (url: string) =>
   Buffer.from(await (await request(url)).arrayBuffer())
 
@@ -113,7 +119,7 @@ export async function connect() {
     },
 
     // The best runs of a map, fastest first.
-    async topRuns(map: CampaignMap): Promise<{ time: number; url: string }[]> {
+    async topRuns(map: CampaignMap): Promise<Run[]> {
       const top = await request(
         `${LIVE}/api/token/leaderboard/group/Personal_Best/map/${map.uid}/top?onlyWorld=true&length=${TOP_RUNS}&offset=0`,
         live
@@ -134,12 +140,24 @@ export async function connect() {
         core
       )
       const records = (await res.json()) as {
+        accountId: string
         url: string
         recordScore: { time: number }
       }[]
-      return records
-        .map((r) => ({ time: r.recordScore.time, url: r.url }))
-        .sort((a, b) => a.time - b.time)
+      return (
+        records
+          .map((r) => ({
+            accountId: r.accountId,
+            time: r.recordScore.time,
+            url: r.url,
+          }))
+          // Equal times keep the leaderboard's order: the first to drive it leads
+          .sort(
+            (a, b) =>
+              a.time - b.time ||
+              accounts.indexOf(a.accountId) - accounts.indexOf(b.accountId)
+          )
+      )
     },
   }
 }

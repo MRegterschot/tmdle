@@ -56,3 +56,22 @@ export async function fetchPlayer(code: string): Promise<Player> {
     throw new Error("Nadeo returned no user")
   return { accountId: user.accountId, name: user.displayName }
 }
+
+// Needs only the app's own credentials, no signed-in player.
+export async function fetchDisplayName(accountId: string): Promise<string> {
+  const { id, secret } = credentials()
+  const { access_token } = await request("/api/access_token", {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: id,
+      client_secret: secret,
+    }),
+  })
+  const names = await request(
+    `/api/display-names?${new URLSearchParams({ "accountId[]": accountId })}`,
+    { headers: { Authorization: `Bearer ${access_token}` } }
+  )
+  if (!names?.[accountId]) throw new Error("Nadeo returned no display name")
+  return names[accountId]
+}

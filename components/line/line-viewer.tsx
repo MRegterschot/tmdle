@@ -226,7 +226,7 @@ export function LineViewer({ points }: { points: LinePoint[] }) {
     <div
       role="region"
       aria-label="3D driving line viewer"
-      className="relative h-[360px] overflow-hidden rounded-xl border border-border bg-background sm:h-[460px]"
+      className="relative h-[clamp(240px,42svh,360px)] overflow-hidden rounded-xl border border-border bg-background sm:h-[clamp(300px,48svh,460px)]"
     >
       <div ref={hostRef} className="absolute inset-0" />
       <p

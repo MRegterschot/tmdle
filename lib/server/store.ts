@@ -11,6 +11,7 @@ import type {
 } from "@/lib/leaderboard"
 import {
   MAX_GUESSES,
+  type LineAnswer,
   type LineLeaderboard,
   type LineLeaderboardEntry,
   type LinePoint,
@@ -28,7 +29,7 @@ export interface Player {
 }
 
 export interface StoredLine {
-  answer: MapOption & { record: number }
+  answer: LineAnswer
   points: LinePoint[]
 }
 

@@ -1,12 +1,14 @@
 import { deflateSync } from "node:zlib"
 import sharp from "sharp"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { CampaignMap } from "@/lib/server/nadeo-services"
+import type { CampaignMap, Run } from "@/lib/server/nadeo-services"
 
 vi.mock("@/lib/server/nadeo-services", () => ({
   connect: vi.fn(),
   download: vi.fn(),
 }))
+vi.mock("@/lib/server/nadeo", () => ({ fetchDisplayName: vi.fn() }))
+import { fetchDisplayName } from "@/lib/server/nadeo"
 import { connect, download } from "@/lib/server/nadeo-services"
 
 const int = (value: number) => {
@@ -85,7 +87,7 @@ let server: typeof import("@/lib/server/line")
 let db: ReturnType<typeof import("@/lib/server/store").getStore>
 let checkGuesses: typeof server.checkGuesses
 const campaignMaps = vi.fn<() => Promise<CampaignMap[]>>()
-const topRuns = vi.fn<() => Promise<{ url: string; time: number }[]>>()
+const topRuns = vi.fn<() => Promise<Run[]>>()
 
 beforeEach(async () => {
   vi.resetModules()
@@ -94,7 +96,8 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date("2026-12-19T12:00:00Z"))
   campaignMaps.mockResolvedValue(maps)
-  topRuns.mockResolvedValue([{ url: "replay", time: 50 }])
+  topRuns.mockResolvedValue([{ accountId: "wr", url: "replay", time: 50 }])
+  vi.mocked(fetchDisplayName).mockResolvedValue("Driver")
   vi.mocked(connect).mockResolvedValue({
     campaignMaps,
     topRuns,
@@ -221,7 +224,7 @@ describe("freeplay rounds", () => {
     campaignMaps.mockResolvedValue(maps.slice(1, 4))
     topRuns
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ url: "replay", time: 5000 }])
+      .mockResolvedValueOnce([{ accountId: "wr", url: "replay", time: 5000 }])
     const result = await server.freeplayRound("seasonal", [])
     expect(db.getLine({ id: result.id })).not.toBeNull()
     expect(topRuns).toHaveBeenCalledTimes(3)
@@ -260,13 +263,23 @@ describe("freeplay rounds", () => {
   it("uses the next best replay but keeps the record time", async () => {
     campaignMaps.mockResolvedValue([maps[1]])
     topRuns.mockResolvedValue([
-      { url: "broken", time: -500 },
-      { url: "replay", time: 50 },
+      { accountId: "first", url: "broken", time: -500 },
+      { accountId: "second", url: "replay", time: 50 },
     ])
     const { id } = await server.freeplayRound("seasonal", [])
     const saved = db.getLine({ id })
-    expect(saved?.answer.record).toBe(-500)
+    expect(saved?.answer).toMatchObject({ record: -500, holder: "Driver" })
+    expect(fetchDisplayName).toHaveBeenCalledWith("first")
     expect(saved?.points).toHaveLength(2)
+  })
+
+  it("serves a line without the holder when the name lookup fails", async () => {
+    vi.mocked(fetchDisplayName).mockRejectedValue(new Error("offline"))
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const { id } = await server.freeplayRound("seasonal", ["1"])
+    const answer = db.getLine({ id })!.answer
+    expect(answer.record).toBe(50)
+    expect(answer.holder).toBeUndefined()
   })
 
   it("keeps categories apart", async () => {

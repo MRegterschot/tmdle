@@ -20,6 +20,13 @@ import {
 } from "@/lib/line"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { cn } from "@/lib/utils"
 import { GuessInput } from "@/components/line/guess-input"
 
 const LineViewer = dynamic(
@@ -28,7 +35,7 @@ const LineViewer = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="grid h-[360px] place-items-center rounded-xl border bg-muted text-sm text-muted-foreground sm:h-[460px]">
+      <div className="grid h-[clamp(240px,42svh,360px)] place-items-center rounded-xl border bg-muted text-sm text-muted-foreground sm:h-[clamp(300px,48svh,460px)]">
         Loading driving line…
       </div>
     ),
@@ -37,6 +44,31 @@ const LineViewer = dynamic(
 
 function recordTime(ms: number) {
   return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`
+}
+
+// Sits in the viewer's corner, so it's in sight next to the line
+function Thumbnail({ kind, src }: { kind: "blurred" | "clear"; src: string }) {
+  const alt = `${kind === "blurred" ? "Blurred" : "Clear"} thumbnail of the map`
+  return (
+    <Dialog>
+      <DialogTrigger
+        aria-label={`Enlarge the ${kind} thumbnail`}
+        className="absolute right-3 bottom-3 size-24 overflow-hidden rounded-lg border-2 border-background shadow-md outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-40"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} className="size-full object-cover" />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>Map thumbnail</DialogTitle>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          className="mt-4 aspect-square w-full rounded-lg object-cover"
+        />
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 export function LineBoard({
@@ -82,6 +114,8 @@ export function LineBoard({
 }) {
   const guesses = progress.results.map((result) => result.uid)
   const over = progress.status !== "playing"
+  // Gone after the first guess, so the hints, line and search fit on one screen
+  const showIntro = !guesses.length && !over
   const hints = progress.hints
   const isEmc = category === "emc"
   const hintSlots: [
@@ -91,13 +125,19 @@ export function LineBoard({
   ][] = [
     [
       "World record",
-      hints.record === undefined ? null : recordTime(hints.record),
+      hints.record === undefined
+        ? null
+        : recordTime(hints.record) +
+          (hints.holder ? ` by ${hints.holder}` : ""),
       1,
     ],
     ["Season", hints.season, isEmc ? 3 : 2],
     ["Year", hints.year, isEmc ? 2 : 3],
-    ["Blurred thumbnail", hints.thumbnail ? "Unlocked" : null, 4],
-    ["Clear thumbnail", hints.thumbnail === "clear" ? "Unlocked" : null, 5],
+    [
+      "Thumbnail",
+      hints.thumbnail && (hints.thumbnail === "clear" ? "Clear" : "Blurred"),
+      4,
+    ],
   ]
   hintSlots.sort((a, b) => a[2] - b[2])
 
@@ -181,14 +221,52 @@ export function LineBoard({
             <span className="rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
               {badge}
             </span>
-            <p className="text-sm text-muted-foreground">{description}</p>
+            {showIntro && (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            )}
           </div>
           <div className="space-y-3">
-            <LineViewer points={puzzle.points} />
-            <p className="text-center text-xs text-muted-foreground">
-              Drag to rotate · Right-drag or two fingers to pan · Scroll or
-              pinch to zoom
-            </p>
+            <section aria-label="Hints">
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {hintSlots.map(([label, value, misses]) => (
+                  <div
+                    key={label}
+                    className={cn(
+                      "min-w-0 rounded-lg border px-3 py-1.5",
+                      value
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-dashed text-muted-foreground"
+                    )}
+                  >
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd
+                      className={cn(
+                        "text-sm break-words",
+                        value && "font-semibold"
+                      )}
+                    >
+                      {value ??
+                        `After ${misses} ${misses === 1 ? "miss" : "misses"}`}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <div className="relative">
+              <LineViewer points={puzzle.points} />
+              {hints.thumbnail && (
+                <Thumbnail
+                  kind={hints.thumbnail}
+                  src={lineThumbnailUrl(lineRef, guesses, gaveUp)}
+                />
+              )}
+            </div>
+            {showIntro && (
+              <p className="text-center text-xs text-muted-foreground">
+                Drag to rotate · Right-drag or two fingers to pan · Scroll or
+                pinch to zoom
+              </p>
+            )}
           </div>
           {result}
           {!over && (
@@ -243,32 +321,6 @@ export function LineBoard({
               </p>
             )}
           </section>
-          <Card>
-            <CardContent className="space-y-4 py-5">
-              <h2 className="font-semibold">Hints</h2>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                {hintSlots.map(([label, value, misses]) => (
-                  <div key={label} className="rounded-lg bg-muted/50 p-3">
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="mt-1 text-sm font-medium">
-                      {value ??
-                        `Locked · after ${misses} ${misses === 1 ? "miss" : "misses"}`}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {hints.thumbnail && (
-                <div className="mx-auto w-full max-w-sm overflow-hidden rounded-lg border">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={lineThumbnailUrl(lineRef, guesses, gaveUp)}
-                    alt={`${hints.thumbnail === "blurred" ? "Blurred" : "Clear"} thumbnail of the map`}
-                    className="aspect-square w-full object-cover"
-                  />
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </>
       )}
     </div>

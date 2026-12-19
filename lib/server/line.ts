@@ -15,6 +15,7 @@ import {
   type LineRound,
 } from "@/lib/line"
 import { readVehicles } from "@/lib/server/gbx"
+import { fetchDisplayName } from "@/lib/server/nadeo"
 import {
   connect,
   download,
@@ -94,10 +95,15 @@ function mapLineId(map: CampaignMap): Promise<string | null> {
     }
     if (!points) return null
 
+    // A line without the holder's name still beats no line
+    const holder = await fetchDisplayName(runs[0].accountId).catch((error) => {
+      console.error("No name for the record holder:", error)
+      return undefined
+    })
     const image = sharp(await download(map.thumbnailUrl)).resize({ width: 640 })
     const { uid, name, campaign } = map
     return store.saveMapLine(
-      { answer: { uid, name, campaign, record: runs[0].time }, points },
+      { answer: { uid, name, campaign, record: runs[0].time, holder }, points },
       {
         clear: new Uint8Array(
           await image.clone().jpeg({ quality: 80 }).toBuffer()
