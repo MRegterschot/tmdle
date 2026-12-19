@@ -162,3 +162,16 @@ it("leaves the year out of EMC seasons in the search list only", () => {
   expect(shown("EMC S1 2021 + S7")).toBe("EMC S1 + S7")
   expect(shown("Fall 2026")).toBe("Fall 2026")
 })
+
+it.each(["Fall 2026", "EMC S1 2021"])(
+  "reveals the track from the fourth miss for %s",
+  (campaign) => {
+    const track = { blocks: [], strips: [] }
+    const map = { ...answer, campaign, track }
+    for (let misses = 0; misses <= 6; misses++) {
+      const hints = judge(Array(misses).fill("b"), map, options).hints
+      if (misses < 4) expect(hints).not.toHaveProperty("track")
+      else expect(hints.track).toEqual(track)
+    }
+  }
+)

@@ -10,22 +10,23 @@ const int = (value: number) => {
 }
 const byte = (value: number) => Buffer.from([value])
 const blob = (b: Buffer) => Buffer.concat([int(b.length), b])
-const sample = (x: number) => {
+const sample = (x: number, angle = 0) => {
   const b = Buffer.alloc(67)
   b.writeFloatLE(x, 47)
   b.writeFloatLE(x + 1, 51)
   b.writeFloatLE(-x, 55)
   b.writeInt16LE(1000, 65)
+  b.writeUInt16LE(angle, 59)
   return b
 }
-const record = (version: number) => {
+const record = (version: number, angle = 0) => {
   const classes = [0x0a018000, 123]
   const parts = [Buffer.alloc(8), int(classes.length)]
   for (const id of classes)
     parts.push(int(id), Buffer.alloc(12), blob(Buffer.alloc(0)), int(0))
   parts.push(int(0), byte(1))
   for (const classIndex of [0, 1, 0]) {
-    const rows = [sample(1 + classIndex), sample(3 + classIndex)]
+    const rows = [sample(1 + classIndex, angle), sample(3 + classIndex, angle)]
     parts.push(int(classIndex), Buffer.alloc(16))
     if (version === 10) {
       rows.forEach((row, i) => parts.push(byte(1), int(i * 50), blob(row)))
@@ -116,4 +117,11 @@ describe("GBX vehicles", () => {
       expect(() => readVehicles(file(Buffer.from(data), 12))).toThrow()
     }
   })
+})
+
+it("decodes upright and quarter-turn roof directions", () => {
+  expect(readVehicles(file(record(10)))[0][0].up).toEqual([0, 1, 0])
+  const up = readVehicles(file(record(10, 0x4000)))[0][0].up
+  const expected = [0, 0, 1]
+  expected.forEach((value, i) => expect(up[i]).toBeCloseTo(value, 4))
 })

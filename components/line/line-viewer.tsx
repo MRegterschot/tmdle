@@ -11,6 +11,8 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@/components/ui/segmented-control"
+import { buildTrackGeometry } from "@/components/line/track-mesh"
+import type { Track } from "@/lib/blocks"
 import type { LinePoint, Surface, SurfaceRun } from "@/lib/line"
 
 const SURFACES: Record<Surface, [label: string, color: string]> = {
@@ -33,10 +35,16 @@ type Mode = "surface" | "speed"
 export function LineViewer({
   points,
   surfaces,
+  track,
 }: {
   points: LinePoint[]
   surfaces?: SurfaceRun[]
+  track?: Track
 }) {
+  const [showBlocks, setShowBlocks] = useState(true)
+  const sceneRef = useRef<THREE.Scene | null>(null)
+  const roadRef = useRef<THREE.MeshLambertMaterial | null>(null)
+  const outlineRef = useRef<THREE.LineBasicMaterial | null>(null)
   const [chosen, setChosen] = useState<Mode>("surface")
   const mode = surfaces ? chosen : "speed"
   const geometryRef = useRef<LineGeometry | null>(null)
@@ -73,6 +81,11 @@ export function LineViewer({
     )
     host.appendChild(renderer.domElement)
     const scene = new THREE.Scene()
+    sceneRef.current = scene
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 2))
+    const sunlight = new THREE.DirectionalLight(0xffffff, 2)
+    sunlight.position.set(1, 3, 2)
+    scene.add(sunlight)
     const vectors = points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
     const bounds = new THREE.Box3().setFromPoints(vectors)
     const center = bounds.getCenter(new THREE.Vector3())
@@ -203,6 +216,8 @@ export function LineViewer({
       shadowMaterial.color.set(dark ? "#cbd5e1" : "#334155")
       dropMaterial.color.copy(shadowMaterial.color)
       markerMaterial.color.set(dark ? "#ffffff" : "#111827")
+      roadRef.current?.color.set(dark ? "#334155" : "#cbd5e1")
+      outlineRef.current?.color.set(dark ? "#94a3b8" : "#475569")
     }
     const themeObserver = new MutationObserver(theme)
     themeObserver.observe(document.documentElement, {
@@ -222,6 +237,7 @@ export function LineViewer({
       cancelAnimationFrame(frame)
       resetRef.current = () => {}
       geometryRef.current = null
+      sceneRef.current = null
       document.removeEventListener("visibilitychange", visibility)
       observer.disconnect()
       themeObserver.disconnect()
@@ -242,6 +258,38 @@ export function LineViewer({
       labels.forEach(({ element }) => element.remove())
     }
   }, [points])
+
+  // Hints can arrive after the line without disturbing the current camera.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene || !track || !showBlocks) return
+    const { surface, outline } = buildTrackGeometry(track)
+    const dark = document.documentElement.classList.contains("dark")
+    const material = new THREE.MeshLambertMaterial({
+      color: dark ? "#334155" : "#cbd5e1",
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    })
+    const borderMaterial = new THREE.LineBasicMaterial({
+      color: dark ? "#94a3b8" : "#475569",
+    })
+    roadRef.current = material
+    outlineRef.current = borderMaterial
+    const mesh = new THREE.Mesh(surface, material)
+    const borders = new THREE.LineSegments(outline, borderMaterial)
+    scene.add(mesh, borders)
+    return () => {
+      scene.remove(mesh, borders)
+      roadRef.current = null
+      outlineRef.current = null
+      surface.dispose()
+      outline.dispose()
+      material.dispose()
+      borderMaterial.dispose()
+    }
+  }, [points, track, showBlocks])
 
   // Separate from the scene, so switching keeps the camera where it is
   useEffect(() => {
@@ -276,14 +324,22 @@ export function LineViewer({
         hidden
         className="absolute top-1/2 right-0 left-0 -translate-y-1/2 p-8 text-center text-sm text-muted-foreground"
       />
-      <Button
-        variant="outline"
-        size="sm"
-        className="absolute top-3 right-3"
-        onClick={() => resetRef.current()}
-      >
-        Reset view
-      </Button>
+      <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => resetRef.current()}>
+          Reset view
+        </Button>
+        {track && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={showBlocks}
+            className="not-aria-pressed:text-muted-foreground aria-pressed:border-primary/40 aria-pressed:bg-muted"
+            onClick={() => setShowBlocks((value) => !value)}
+          >
+            Blocks
+          </Button>
+        )}
+      </div>
       {surfaces && (
         <SegmentedControl
           aria-label="Colour the line by"

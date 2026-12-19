@@ -16,6 +16,7 @@ const UIDS_PER_REQUEST = 200
 export interface CampaignMap extends MapOption {
   mapId: string
   thumbnailUrl: string
+  fileUrl: string
   hasClones: boolean
 }
 
@@ -89,6 +90,7 @@ export async function connect() {
           mapId: string
           name: string
           thumbnailUrl: string
+          fileUrl: string
           hasClones: boolean
         }
       >()
@@ -113,6 +115,7 @@ export async function connect() {
           campaign: campaigns.get(uid)!,
           mapId: info.mapId,
           thumbnailUrl: info.thumbnailUrl,
+          fileUrl: info.fileUrl,
           hasClones: info.hasClones,
         }
       })

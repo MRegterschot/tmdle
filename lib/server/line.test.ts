@@ -70,12 +70,41 @@ const file = (body: Buffer, size?: number) => {
   ])
 }
 
+const mapFile = () =>
+  file(
+    Buffer.concat([
+      int(0x0304300d),
+      int(3),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(0x03043011),
+      int(0xffffffff),
+      int(0x0304301f),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(0),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(0xffffffff),
+      int(32),
+      int(32),
+      int(32),
+      int(0),
+      int(6),
+      int(0),
+      int(0),
+    ])
+  )
+
 const maps: CampaignMap[] = Array.from({ length: 7 }, (_, i) => ({
   uid: String(i),
   name: `Map ${i}`,
   campaign: "Fall 2026",
   mapId: `map-${i}`,
   thumbnailUrl: `image-${i}`,
+  fileUrl: `map-file-${i}`,
   hasClones: false,
 }))
 const line = (uid = "0") => ({
@@ -108,7 +137,11 @@ beforeEach(async () => {
     .png()
     .toBuffer()
   vi.mocked(download).mockImplementation(async (url) =>
-    url.startsWith("image") ? image : file(record(10))
+    url.startsWith("image")
+      ? image
+      : url.startsWith("map-file")
+        ? mapFile()
+        : file(record(10))
   )
   server = await import("@/lib/server/line")
   checkGuesses = server.checkGuesses
@@ -125,7 +158,7 @@ afterEach(() => {
 
 describe("replay line", () => {
   it("extracts relative rounded positions from a synthetic replay", () => {
-    expect(server.replayLine(file(record(10)), 50)).toEqual({
+    expect(server.replayLine(file(record(10)), 50)).toMatchObject({
       points: [
         [0, 0, 0, 10],
         [2, 2, -2, 10],
@@ -194,14 +227,38 @@ describe("freeplay rounds", () => {
     const first = await server.freeplayRound("seasonal", seen)
     expect(db.getLine({ id: first.id })?.answer.uid).toBe("1")
     expect(first.options).toHaveLength(7)
+    expect(db.getLine({ id: first.id })?.answer.track).toEqual({
+      blocks: [],
+      strips: [],
+    })
     expect(first.points).toEqual([
       [0, 0, 0, 10],
       [2, 2, -2, 10],
     ])
     expect(await server.freeplayRound("seasonal", seen)).toEqual(first)
     expect(topRuns).toHaveBeenCalledTimes(1)
-    expect(download).toHaveBeenCalledTimes(2)
+    expect(download).toHaveBeenCalledTimes(3)
   })
+
+  it.each([false, true])(
+    "saves the line when map loading fails (corrupt: %s)",
+    async (corrupt) => {
+      campaignMaps.mockResolvedValue([maps[1]])
+      const original = vi.mocked(download).getMockImplementation()!
+      vi.mocked(download).mockImplementation(async (url) => {
+        if (url === maps[1].fileUrl) {
+          if (corrupt) return Buffer.from("bad map")
+          throw new Error("offline")
+        }
+        return original(url)
+      })
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const { id } = await server.freeplayRound("seasonal", [])
+      expect(download).toHaveBeenCalledWith(maps[1].fileUrl)
+      expect(db.getLine({ id })?.points).toHaveLength(2)
+      expect(db.getLine({ id })?.answer.track).toBeUndefined()
+    }
+  )
 
   it("excludes the daily even when every map has been seen", async () => {
     campaignMaps.mockResolvedValue(maps.slice(0, 2))
@@ -220,7 +277,7 @@ describe("freeplay rounds", () => {
     ])
     expect(a).toEqual(b)
     expect(topRuns).toHaveBeenCalledTimes(1)
-    expect(download).toHaveBeenCalledTimes(2)
+    expect(download).toHaveBeenCalledTimes(3)
   })
 
   it("skips records with missing or unusable replay data", async () => {
@@ -231,7 +288,7 @@ describe("freeplay rounds", () => {
     const result = await server.freeplayRound("seasonal", [])
     expect(db.getLine({ id: result.id })).not.toBeNull()
     expect(topRuns).toHaveBeenCalledTimes(3)
-    expect(download).toHaveBeenCalledTimes(3)
+    expect(download).toHaveBeenCalledTimes(4)
   })
 
   it.each([[[]], [["1", "2"]]])(
@@ -323,7 +380,7 @@ describe("freeplay rounds", () => {
     expect(db.getLine({ date: first.date })?.answer.uid).toBe("1")
     expect(await server.todaysLine()).toEqual(first)
     expect(topRuns).toHaveBeenCalledTimes(1)
-    expect(download).toHaveBeenCalledTimes(2)
+    expect(download).toHaveBeenCalledTimes(3)
   })
 })
 

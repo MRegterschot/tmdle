@@ -15,7 +15,8 @@ import {
   type LineRound,
   type SurfaceRun,
 } from "@/lib/line"
-import { readVehicles } from "@/lib/server/gbx"
+import { readVehicles, type Sample } from "@/lib/server/gbx"
+import { readMapBlocks } from "@/lib/server/map"
 import { fetchDisplayName } from "@/lib/server/nadeo"
 import {
   connect,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/server/nadeo-services"
 import { surfaceRuns } from "@/lib/server/surfaces"
 import { getStore } from "@/lib/server/store"
+import { buildTrack } from "@/lib/server/track"
 
 // Maps to try before giving up, in case a record has no usable replay
 const MAX_ATTEMPTS = 5
@@ -39,7 +41,7 @@ const round = (n: number) => Math.round(n * 10) / 10
 export function replayLine(
   replay: Buffer,
   time: number
-): { points: LinePoint[]; surfaces: SurfaceRun[] } | null {
+): { points: LinePoint[]; surfaces: SurfaceRun[]; run: Sample[] } | null {
   const run = readVehicles(replay).find(
     (samples) => Math.abs((samples.at(-1)?.time ?? Infinity) - time) <= 100
   )
@@ -51,7 +53,7 @@ export function replayLine(
     round(s.z - start.z),
     Math.round(s.speed),
   ])
-  return { points, surfaces: surfaceRuns(run) }
+  return { points, surfaces: surfaceRuns(run), run }
 }
 
 async function fetchCatalog() {
@@ -106,6 +108,13 @@ function mapLineId(map: CampaignMap): Promise<string | null> {
       console.error("No name for the record holder:", error)
       return undefined
     })
+    const { run } = line
+    const track = await download(map.fileUrl)
+      .then((file) => buildTrack(readMapBlocks(file), run))
+      .catch((error) => {
+        console.error("No blocks for the map:", error)
+        return undefined
+      })
     const image = sharp(await download(map.thumbnailUrl)).resize({ width: 640 })
     const { uid, name, campaign } = map
     return store.saveMapLine(
@@ -117,6 +126,7 @@ function mapLineId(map: CampaignMap): Promise<string | null> {
           record: runs[0].time,
           holder,
           surfaces: line.surfaces,
+          track,
         },
         points: line.points,
       },

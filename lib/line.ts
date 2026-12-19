@@ -1,3 +1,4 @@
+import type { Track } from "@/lib/blocks"
 import { SITE_URL } from "@/lib/site"
 
 // "Guess the line": one shared campaign map per day, shown only as a driven line.
@@ -41,6 +42,8 @@ export interface LineAnswer extends MapOption {
   holder?: string
   // Missing on lines saved before surfaces were read
   surfaces?: SurfaceRun[]
+  // Missing when the map file couldn't be read
+  track?: Track
 }
 
 export const categoryOf = (map: MapOption): LineCategory =>
@@ -58,13 +61,14 @@ export const searchLabel = (map: MapOption) =>
 function hintSteps(map: LineAnswer): LineHints[] {
   const record = { record: map.record, holder: map.holder }
   const surfaces = { surfaces: map.surfaces }
+  const { track } = map
   if (categoryOf(map) === "seasonal") {
     const [season, year] = map.campaign.split(" ")
     return [
       record,
       surfaces,
       { season },
-      { year, thumbnail: "blurred" },
+      { year, track, thumbnail: "blurred" },
       { thumbnail: "clear" },
     ]
   }
@@ -77,6 +81,7 @@ function hintSteps(map: LineAnswer): LineHints[] {
     { year },
     {
       season: reused ? `${season} (reused in ${reused})` : season,
+      track,
       thumbnail: "blurred",
     },
     { thumbnail: "clear" },
@@ -135,6 +140,8 @@ export interface LineHints {
   record?: number
   holder?: string
   surfaces?: SurfaceRun[]
+  // The road under the line
+  track?: Track
   season?: string
   year?: string
   thumbnail?: "blurred" | "clear"

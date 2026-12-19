@@ -147,6 +147,15 @@ export function LineBoard({
       hints.thumbnail && (hints.thumbnail === "clear" ? "Clear" : "Blurred"),
       4,
     ],
+    [
+      "Blocks",
+      hints.track
+        ? "Shown"
+        : over || guesses.length >= 4
+          ? "Unavailable"
+          : null,
+      4,
+    ],
   ]
   hintSlots.sort((a, b) => a[2] - b[2])
 
@@ -236,12 +245,12 @@ export function LineBoard({
           </div>
           <div className="space-y-3">
             <section aria-label="Hints">
-              <dl className="grid grid-cols-3 gap-2 sm:grid-cols-[1.7fr_1fr_1fr_1fr_1fr]">
+              <dl className="grid grid-cols-4 gap-1.5 sm:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_1fr] sm:gap-2">
                 {hintSlots.map(([label, value, misses]) => (
                   <div
                     key={label}
                     className={cn(
-                      "min-w-0 rounded-lg border px-2 py-1.5 first:max-sm:col-span-2 sm:px-2.5",
+                      "min-w-0 rounded-lg border px-1.5 py-1.5 max-sm:nth-[-n+2]:col-span-2 sm:px-2.5",
                       value
                         ? "border-primary/40 bg-primary/5"
                         : "border-dashed text-muted-foreground"
@@ -252,19 +261,27 @@ export function LineBoard({
                       className={cn(
                         "break-words",
                         value
-                          ? "text-sm font-semibold"
+                          ? "text-[13px] leading-5 font-semibold sm:text-sm"
                           : "text-xs leading-5 whitespace-nowrap"
                       )}
                     >
-                      {value ??
-                        `After ${misses} ${misses === 1 ? "miss" : "misses"}`}
+                      {value ?? (
+                        <>
+                          <span className="max-sm:sr-only">After </span>
+                          {misses} {misses === 1 ? "miss" : "misses"}
+                        </>
+                      )}
                     </dd>
                   </div>
                 ))}
               </dl>
             </section>
             <div className="relative">
-              <LineViewer points={puzzle.points} surfaces={hints.surfaces} />
+              <LineViewer
+                points={puzzle.points}
+                surfaces={hints.surfaces}
+                track={hints.track}
+              />
               {hints.thumbnail && (
                 <Thumbnail
                   kind={hints.thumbnail}

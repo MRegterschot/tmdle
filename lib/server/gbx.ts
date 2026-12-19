@@ -16,6 +16,8 @@ export interface Sample {
   // km/h
   speed: number
   onGround: boolean
+  // Direction of the car's roof
+  up: [x: number, y: number, z: number]
   // Material ID under each wheel; in the air, the last one touched
   materials: number[]
 }
@@ -89,7 +91,7 @@ function lzoDecompress(src: Buffer, size: number) {
   return out
 }
 
-function readBody(file: Buffer) {
+export function readBody(file: Buffer) {
   if (file.toString("latin1", 0, 3) !== "GBX" || file[5] !== 0x42)
     throw new Error("Not a binary GBX file")
   const compressed = file[7] === 0x43
@@ -103,6 +105,19 @@ function readBody(file: Buffer) {
   const size = file.readUInt32LE(p)
   const length = file.readUInt32LE(p + 4)
   return lzoDecompress(file.subarray(p + 8, p + 8 + length), size)
+}
+
+// The rotation is an angle around an axis, given by its heading and pitch
+function readUp(raw: Buffer): Sample["up"] {
+  const angle = (raw.readUInt16LE(59) / 0xffff) * Math.PI
+  const heading = (raw.readInt16LE(61) / 0x7fff) * Math.PI
+  const pitch = ((raw.readInt16LE(63) / 0x7fff) * Math.PI) / 2
+  const sin = Math.sin(angle)
+  const x = sin * Math.cos(pitch) * Math.cos(heading)
+  const y = sin * Math.cos(pitch) * Math.sin(heading)
+  const z = sin * Math.sin(pitch)
+  const w = Math.cos(angle)
+  return [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)]
 }
 
 function parseRecord(data: Buffer, version: number) {
@@ -162,6 +177,7 @@ function parseRecord(data: Buffer, version: number) {
           y: raw.readFloatLE(51),
           z: raw.readFloatLE(55),
           speed: Math.exp(raw.readInt16LE(65) / 1000) * 3.6,
+          up: readUp(raw),
           onGround: (raw[89] & 1) === 1,
           materials: [raw[24], raw[26], raw[28], raw[30]],
         }))

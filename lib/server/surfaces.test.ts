@@ -10,6 +10,7 @@ const drive = (count: number, ...materials: number[]): Sample[] =>
     y: 0,
     z: 0,
     speed: 100,
+    up: [0, 1, 0] as Sample["up"],
     onGround: materials.length > 0,
     materials: materials.length > 1 ? materials : Array(4).fill(materials[0]),
   }))
