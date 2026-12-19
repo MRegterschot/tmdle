@@ -27,10 +27,46 @@ const SURFACES: Record<Surface, [label: string, color: string]> = {
   sand: ["Sand", "#c9a45c"],
   snow: ["Snow", "#93c5fd"],
   other: ["Other", "#ec4899"],
-  air: ["In the air", "#b6c0cd"],
+  air: ["In the air", "#fda4af"],
 }
 
 type Mode = "surface" | "speed"
+
+// Slow to fast, the way the line is coloured
+const SPEED_COLORS = [240, 180, 120, 60, 0].map((h) => `hsl(${h} 90% 48%)`)
+
+// A canvas, because browsers that force a dark page recolour the rest but not the line
+function Swatch({
+  colors,
+  className,
+}: {
+  colors: string[]
+  className: string
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const key = colors.join("|")
+  useEffect(() => {
+    const context = ref.current?.getContext("2d")
+    if (!context) return
+    const { width, height } = context.canvas
+    const stops = key.split("|")
+    const gradient = context.createLinearGradient(0, 0, width, 0)
+    stops.forEach((color, i) =>
+      gradient.addColorStop(i / Math.max(stops.length - 1, 1), color)
+    )
+    context.fillStyle = gradient
+    context.fillRect(0, 0, width, height)
+  }, [key])
+  return (
+    <canvas
+      ref={ref}
+      width={160}
+      height={16}
+      aria-hidden="true"
+      className={className}
+    />
+  )
+}
 
 export function LineViewer({
   points,
@@ -305,7 +341,8 @@ export function LineViewer({
                 ((1 - Math.min(1, Math.max(0, p[3] / (maxSpeed || 1)))) * 2) /
                   3,
                 0.9,
-                0.48
+                0.48,
+                THREE.SRGBColorSpace
               )
               .toArray()
           )
@@ -368,10 +405,9 @@ export function LineViewer({
         >
           {[...new Set(surfaces.map(([surface]) => surface))].map((surface) => (
             <li key={surface} className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
+              <Swatch
+                colors={[SURFACES[surface][1]]}
                 className="size-2 rounded-full"
-                style={{ background: SURFACES[surface][1] }}
               />
               {SURFACES[surface][0]}
             </li>
@@ -380,10 +416,7 @@ export function LineViewer({
       ) : (
         <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs text-muted-foreground">
           <span>slow</span>
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-20 rounded-full bg-linear-to-r from-blue-500 via-green-500 to-red-500"
-          />
+          <Swatch colors={SPEED_COLORS} className="h-1.5 w-20 rounded-full" />
           <span>{Math.round(maxSpeed)} km/h</span>
         </div>
       )}
