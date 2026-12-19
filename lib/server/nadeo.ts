@@ -1,4 +1,5 @@
 import { SITE_URL } from "@/lib/site"
+import { nadeoSlot } from "@/lib/server/rate-limit"
 import type { Player } from "@/lib/server/store"
 import { USER_AGENT } from "@/lib/tmx"
 
@@ -24,6 +25,7 @@ export function authorizeUrl(state: string) {
 }
 
 async function request(path: string, init: RequestInit) {
+  await nadeoSlot()
   const res = await fetch(API + path, {
     ...init,
     headers: { ...init.headers, "User-Agent": USER_AGENT },
