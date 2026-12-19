@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://tmdle.dikkeboktor.nl}
     restart: unless-stopped
     expose: ["3000"]
     environment:
@@ -12,7 +15,8 @@ services:
     networks:
       default:
       npm:
-        aliases: [tmdle]
+        # Staging must not answer to the live name
+        aliases: ["${NPM_ALIAS:-tmdle}"]
 volumes:
   tmdle-data:
 networks:

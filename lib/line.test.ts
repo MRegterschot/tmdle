@@ -7,15 +7,21 @@ import {
   lineThumbnailUrl,
   searchLabel,
   type MapOption,
+  type SurfaceRun,
 } from "@/lib/line"
 import { SITE_URL } from "@/lib/site"
 
+const surfaces: SurfaceRun[] = [
+  ["asphalt", 8],
+  ["dirt", 2],
+]
 const answer = {
   uid: "a",
   name: "01",
   campaign: "Fall 2026",
   record: 12345,
   holder: "Driver",
+  surfaces,
 }
 const options = new Map<string, MapOption>([
   ["a", answer],
@@ -24,34 +30,19 @@ const options = new Map<string, MapOption>([
 ])
 
 describe("line judging", () => {
-  it.each([
-    {},
-    { record: 12345, holder: "Driver" },
-    { record: 12345, holder: "Driver", season: "Fall" },
-    { record: 12345, holder: "Driver", season: "Fall", year: "2026" },
-    {
-      record: 12345,
-      holder: "Driver",
-      season: "Fall",
-      year: "2026",
-      thumbnail: "blurred",
-    },
-    {
-      record: 12345,
-      holder: "Driver",
-      season: "Fall",
-      year: "2026",
-      thumbnail: "clear",
-    },
-  ])("unlocks hints in order: %j", (hints) => {
-    // The record and its holder unlock together
-    const misses =
-      Object.keys(hints).filter((key) => key !== "holder").length +
-      (hints.thumbnail === "clear" ? 1 : 0)
-    const result = judge(Array(misses).fill("b"), answer, options)
-    expect(result.hints).toEqual(hints)
-    expect(result.status).toBe("playing")
-    expect(result.answer).toBeNull()
+  it("unlocks one step of hints per miss", () => {
+    const hints = [0, 1, 2, 3, 4, 5].map((misses) => {
+      const result = judge(Array(misses).fill("b"), answer, options)
+      expect(result.status).toBe("playing")
+      expect(result.answer).toBeNull()
+      return result.hints
+    })
+    const record = { record: 12345, holder: "Driver" }
+    const surface = { ...record, surfaces }
+    const season = { ...surface, season: "Fall" }
+    const year = { ...season, year: "2026", thumbnail: "blurred" }
+    const clear = { ...year, thumbnail: "clear" }
+    expect(hints).toEqual([{}, record, surface, season, year, clear])
   })
 
   it("marks campaign matches and wins with every hint revealed", () => {
@@ -70,6 +61,7 @@ describe("line judging", () => {
     expect(result.hints).toEqual({
       record: 12345,
       holder: "Driver",
+      surfaces,
       season: "Fall",
       year: "2026",
       thumbnail: "clear",
@@ -86,6 +78,7 @@ describe("line judging", () => {
     expect(result.hints).toEqual({
       record: 12345,
       holder: "Driver",
+      surfaces,
       season: "Fall",
       year: "2026",
       thumbnail: "clear",
@@ -117,6 +110,7 @@ describe("freeplay helpers", () => {
       expect(result.hints).toEqual({
         record: 12345,
         holder: "Driver",
+        surfaces,
         season: "Fall",
         year: "2026",
         thumbnail: "clear",
@@ -143,25 +137,16 @@ describe("EMC maps", () => {
     ["s", { uid: "s", name: "Sajs", campaign: "EMC S2 2022 + S7" }],
   ])
 
-  it.each([
-    [1, { record: 48072, holder: "Driver" }],
-    [2, { record: 48072, holder: "Driver", year: "2021" }],
-    [
-      3,
-      {
-        record: 48072,
-        holder: "Driver",
-        year: "2021",
-        season: "1 (reused in 7)",
-      },
-    ],
-    [4, { thumbnail: "blurred" }],
-    [5, { thumbnail: "clear" }],
-  ])("unlocks the year before the season: %i misses", (misses, expected) => {
-    const answer = { ...label, record: 48072, holder: "Driver" }
-    const { hints } = judge(Array(misses).fill("s"), answer, maps)
-    if (misses < 4) expect(hints).toEqual(expected)
-    else expect(hints).toMatchObject(expected)
+  it("unlocks the year before the season", () => {
+    const emc = { ...label, record: 48072, surfaces }
+    const hints = [1, 2, 3, 4, 5].map(
+      (misses) => judge(Array(misses).fill("s"), emc, maps).hints
+    )
+    const surface = { record: 48072, surfaces }
+    const year = { ...surface, year: "2021" }
+    const season = { ...year, season: "1 (reused in 7)", thumbnail: "blurred" }
+    const clear = { ...season, thumbnail: "clear" }
+    expect(hints).toEqual([{ record: 48072 }, surface, year, season, clear])
   })
 
   it("matches on the original season only", () => {

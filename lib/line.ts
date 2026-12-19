@@ -17,11 +17,30 @@ export interface MapOption {
   campaign: string
 }
 
+export type Surface =
+  | "asphalt"
+  | "bump"
+  | "dirt"
+  | "grass"
+  | "ice"
+  | "plastic"
+  | "wood"
+  | "metal"
+  | "sand"
+  | "snow"
+  | "other"
+  | "air"
+
+// A surface and for how many consecutive points of the line it lasts
+export type SurfaceRun = [surface: Surface, points: number]
+
 export interface LineAnswer extends MapOption {
   // World record in milliseconds
   record: number
   // Who drove it; missing if the name couldn't be looked up
   holder?: string
+  // Missing on lines saved before surfaces were read
+  surfaces?: SurfaceRun[]
 }
 
 export const categoryOf = (map: MapOption): LineCategory =>
@@ -38,13 +57,14 @@ export const searchLabel = (map: MapOption) =>
 // so there the year comes first.
 function hintSteps(map: LineAnswer): LineHints[] {
   const record = { record: map.record, holder: map.holder }
+  const surfaces = { surfaces: map.surfaces }
   if (categoryOf(map) === "seasonal") {
     const [season, year] = map.campaign.split(" ")
     return [
       record,
+      surfaces,
       { season },
-      { year },
-      { thumbnail: "blurred" },
+      { year, thumbnail: "blurred" },
       { thumbnail: "clear" },
     ]
   }
@@ -53,9 +73,12 @@ function hintSteps(map: LineAnswer): LineHints[] {
   const season = code.slice(1)
   return [
     record,
+    surfaces,
     { year },
-    { season: reused ? `${season} (reused in ${reused})` : season },
-    { thumbnail: "blurred" },
+    {
+      season: reused ? `${season} (reused in ${reused})` : season,
+      thumbnail: "blurred",
+    },
     { thumbnail: "clear" },
   ]
 }
@@ -111,6 +134,7 @@ export interface LineHints {
   // World record in milliseconds
   record?: number
   holder?: string
+  surfaces?: SurfaceRun[]
   season?: string
   year?: string
   thumbnail?: "blurred" | "clear"

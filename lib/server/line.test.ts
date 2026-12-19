@@ -125,10 +125,13 @@ afterEach(() => {
 
 describe("replay line", () => {
   it("extracts relative rounded positions from a synthetic replay", () => {
-    expect(server.replayLine(file(record(10)), 50)).toEqual([
-      [0, 0, 0, 10],
-      [2, 2, -2, 10],
-    ])
+    expect(server.replayLine(file(record(10)), 50)).toEqual({
+      points: [
+        [0, 0, 0, 10],
+        [2, 2, -2, 10],
+      ],
+      surfaces: [["air", 2]],
+    })
     expect(server.replayLine(file(record(10)), 5000)).toBeNull()
   })
 })
@@ -271,6 +274,7 @@ describe("freeplay rounds", () => {
     expect(saved?.answer).toMatchObject({ record: -500, holder: "Driver" })
     expect(fetchDisplayName).toHaveBeenCalledWith("first")
     expect(saved?.points).toHaveLength(2)
+    expect(saved?.answer.surfaces).toEqual([["air", 2]])
   })
 
   it("serves a line without the holder when the name lookup fails", async () => {

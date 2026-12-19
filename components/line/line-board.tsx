@@ -131,8 +131,17 @@ export function LineBoard({
           (hints.holder ? ` by ${hints.holder}` : ""),
       1,
     ],
-    ["Season", hints.season, isEmc ? 3 : 2],
-    ["Year", hints.year, isEmc ? 2 : 3],
+    [
+      "Surface",
+      hints.surfaces
+        ? "On the line"
+        : over || guesses.length >= 2
+          ? "Unavailable"
+          : null,
+      2,
+    ],
+    ["Season", hints.season, isEmc ? 4 : 3],
+    ["Year", hints.year, isEmc ? 3 : 4],
     [
       "Thumbnail",
       hints.thumbnail && (hints.thumbnail === "clear" ? "Clear" : "Blurred"),
@@ -227,12 +236,12 @@ export function LineBoard({
           </div>
           <div className="space-y-3">
             <section aria-label="Hints">
-              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <dl className="grid grid-cols-3 gap-2 sm:grid-cols-[1.7fr_1fr_1fr_1fr_1fr]">
                 {hintSlots.map(([label, value, misses]) => (
                   <div
                     key={label}
                     className={cn(
-                      "min-w-0 rounded-lg border px-3 py-1.5",
+                      "min-w-0 rounded-lg border px-2.5 py-1.5 first:max-sm:col-span-2",
                       value
                         ? "border-primary/40 bg-primary/5"
                         : "border-dashed text-muted-foreground"
@@ -241,8 +250,8 @@ export function LineBoard({
                     <dt className="text-xs text-muted-foreground">{label}</dt>
                     <dd
                       className={cn(
-                        "text-sm break-words",
-                        value && "font-semibold"
+                        "break-words",
+                        value ? "text-sm font-semibold" : "text-xs leading-5"
                       )}
                     >
                       {value ??
@@ -253,7 +262,7 @@ export function LineBoard({
               </dl>
             </section>
             <div className="relative">
-              <LineViewer points={puzzle.points} />
+              <LineViewer points={puzzle.points} surfaces={hints.surfaces} />
               {hints.thumbnail && (
                 <Thumbnail
                   kind={hints.thumbnail}

@@ -1,15 +1,45 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { Line2 } from "three/addons/lines/Line2.js"
 import { LineGeometry } from "three/addons/lines/LineGeometry.js"
 import { LineMaterial } from "three/addons/lines/LineMaterial.js"
 import { Button } from "@/components/ui/button"
-import type { LinePoint } from "@/lib/line"
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control"
+import type { LinePoint, Surface, SurfaceRun } from "@/lib/line"
 
-export function LineViewer({ points }: { points: LinePoint[] }) {
+const SURFACES: Record<Surface, [label: string, color: string]> = {
+  asphalt: ["Asphalt", "#64748b"],
+  bump: ["Bumpy road", "#a855f7"],
+  dirt: ["Dirt", "#92400e"],
+  grass: ["Grass", "#22c55e"],
+  ice: ["Ice", "#0ea5e9"],
+  plastic: ["Plastic", "#eab308"],
+  wood: ["Wood", "#f97316"],
+  metal: ["Metal", "#4f46e5"],
+  sand: ["Sand", "#c9a45c"],
+  snow: ["Snow", "#93c5fd"],
+  other: ["Other", "#ec4899"],
+  air: ["In the air", "#b6c0cd"],
+}
+
+type Mode = "surface" | "speed"
+
+export function LineViewer({
+  points,
+  surfaces,
+}: {
+  points: LinePoint[]
+  surfaces?: SurfaceRun[]
+}) {
+  const [chosen, setChosen] = useState<Mode>("surface")
+  const mode = surfaces ? chosen : "speed"
+  const geometryRef = useRef<LineGeometry | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const resetRef = useRef<() => void>(() => {})
@@ -61,17 +91,7 @@ export function LineViewer({ points }: { points: LinePoint[] }) {
     controls.maxDistance = radius * 30
     const geometry = new LineGeometry()
     geometry.setPositions(vectors.flatMap((v) => v.toArray()))
-    const color = new THREE.Color()
-    geometry.setColors(
-      points.flatMap((p) => {
-        color.setHSL(
-          ((1 - Math.min(1, Math.max(0, p[3] / (maxSpeed || 1)))) * 2) / 3,
-          0.9,
-          0.48
-        )
-        return color.toArray()
-      })
-    )
+    geometryRef.current = geometry
     const material = new LineMaterial({ linewidth: 4, vertexColors: true })
     scene.add(new Line2(geometry, material))
     const shadowGeometry = new THREE.BufferGeometry().setFromPoints(
@@ -201,6 +221,7 @@ export function LineViewer({ points }: { points: LinePoint[] }) {
       disposed = true
       cancelAnimationFrame(frame)
       resetRef.current = () => {}
+      geometryRef.current = null
       document.removeEventListener("visibilitychange", visibility)
       observer.disconnect()
       themeObserver.disconnect()
@@ -220,7 +241,28 @@ export function LineViewer({ points }: { points: LinePoint[] }) {
       renderer.domElement.remove()
       labels.forEach(({ element }) => element.remove())
     }
-  }, [points, maxSpeed])
+  }, [points])
+
+  // Separate from the scene, so switching keeps the camera where it is
+  useEffect(() => {
+    const color = new THREE.Color()
+    const colors =
+      mode === "surface" && surfaces
+        ? surfaces.flatMap(([surface, count]) =>
+            Array(count).fill(color.set(SURFACES[surface][1]).toArray()).flat()
+          )
+        : points.flatMap((p) =>
+            color
+              .setHSL(
+                ((1 - Math.min(1, Math.max(0, p[3] / (maxSpeed || 1)))) * 2) /
+                  3,
+                0.9,
+                0.48
+              )
+              .toArray()
+          )
+    geometryRef.current?.setColors(colors)
+  }, [points, maxSpeed, mode, surfaces])
 
   return (
     <div
@@ -242,14 +284,53 @@ export function LineViewer({ points }: { points: LinePoint[] }) {
       >
         Reset view
       </Button>
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs text-muted-foreground">
-        <span>slow</span>
-        <span
-          aria-hidden="true"
-          className="h-1.5 w-20 rounded-full bg-linear-to-r from-blue-500 via-green-500 to-red-500"
-        />
-        <span>{Math.round(maxSpeed)} km/h</span>
-      </div>
+      {surfaces && (
+        <SegmentedControl
+          aria-label="Colour the line by"
+          className="absolute top-3 left-3"
+          value={mode}
+          onValueChange={(value) => {
+            if (value) setChosen(value as Mode)
+          }}
+        >
+          {(["surface", "speed"] as const).map((value) => (
+            <SegmentedControlItem
+              key={value}
+              value={value}
+              className="h-6 px-2 text-xs capitalize"
+            >
+              {value}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+      )}
+      {mode === "surface" && surfaces ? (
+        // Leaves room for the thumbnail in the other corner
+        <ul
+          aria-label="Surfaces"
+          className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-8rem)] flex-wrap gap-x-2.5 gap-y-0.5 rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs text-muted-foreground sm:max-w-[calc(100%-12rem)]"
+        >
+          {[...new Set(surfaces.map(([surface]) => surface))].map((surface) => (
+            <li key={surface} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ background: SURFACES[surface][1] }}
+              />
+              {SURFACES[surface][0]}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs text-muted-foreground">
+          <span>slow</span>
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-20 rounded-full bg-linear-to-r from-blue-500 via-green-500 to-red-500"
+          />
+          <span>{Math.round(maxSpeed)} km/h</span>
+        </div>
+      )}
     </div>
   )
 }

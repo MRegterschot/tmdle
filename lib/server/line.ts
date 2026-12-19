@@ -13,6 +13,7 @@ import {
   type LinePuzzle,
   type LineRef,
   type LineRound,
+  type SurfaceRun,
 } from "@/lib/line"
 import { readVehicles } from "@/lib/server/gbx"
 import { fetchDisplayName } from "@/lib/server/nadeo"
@@ -21,6 +22,7 @@ import {
   download,
   type CampaignMap,
 } from "@/lib/server/nadeo-services"
+import { surfaceRuns } from "@/lib/server/surfaces"
 import { getStore } from "@/lib/server/store"
 
 // Maps to try before giving up, in case a record has no usable replay
@@ -34,18 +36,22 @@ const MAX_LOADING = 3
 const round = (n: number) => Math.round(n * 10) / 10
 
 // The record run as a line from its own start, so the map position isn't leaked.
-export function replayLine(replay: Buffer, time: number): LinePoint[] | null {
+export function replayLine(
+  replay: Buffer,
+  time: number
+): { points: LinePoint[]; surfaces: SurfaceRun[] } | null {
   const run = readVehicles(replay).find(
     (samples) => Math.abs((samples.at(-1)?.time ?? Infinity) - time) <= 100
   )
   if (!run) return null
   const [start] = run
-  return run.map((s) => [
+  const points = run.map((s): LinePoint => [
     round(s.x - start.x),
     round(s.y - start.y),
     round(s.z - start.z),
     Math.round(s.speed),
   ])
+  return { points, surfaces: surfaceRuns(run) }
 }
 
 async function fetchCatalog() {
@@ -88,12 +94,12 @@ function mapLineId(map: CampaignMap): Promise<string | null> {
     if (saved) return saved
     const { nadeo } = await getCatalog()
     const runs = await nadeo.topRuns(map)
-    let points: LinePoint[] | null = null
+    let line: ReturnType<typeof replayLine> = null
     for (const run of runs) {
-      points = replayLine(await download(run.url), run.time)
-      if (points) break
+      line = replayLine(await download(run.url), run.time)
+      if (line) break
     }
-    if (!points) return null
+    if (!line) return null
 
     // A line without the holder's name still beats no line
     const holder = await fetchDisplayName(runs[0].accountId).catch((error) => {
@@ -103,7 +109,17 @@ function mapLineId(map: CampaignMap): Promise<string | null> {
     const image = sharp(await download(map.thumbnailUrl)).resize({ width: 640 })
     const { uid, name, campaign } = map
     return store.saveMapLine(
-      { answer: { uid, name, campaign, record: runs[0].time, holder }, points },
+      {
+        answer: {
+          uid,
+          name,
+          campaign,
+          record: runs[0].time,
+          holder,
+          surfaces: line.surfaces,
+        },
+        points: line.points,
+      },
       {
         clear: new Uint8Array(
           await image.clone().jpeg({ quality: 80 }).toBuffer()

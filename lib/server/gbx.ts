@@ -15,6 +15,9 @@ export interface Sample {
   z: number
   // km/h
   speed: number
+  onGround: boolean
+  // Material ID under each wheel; in the air, the last one touched
+  materials: number[]
 }
 
 // LZO1X decompression
@@ -159,6 +162,8 @@ function parseRecord(data: Buffer, version: number) {
           y: raw.readFloatLE(51),
           z: raw.readFloatLE(55),
           speed: Math.exp(raw.readInt16LE(65) / 1000) * 3.6,
+          onGround: (raw[89] & 1) === 1,
+          materials: [raw[24], raw[26], raw[28], raw[30]],
         }))
       )
 
