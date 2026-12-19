@@ -18,11 +18,11 @@ import type { LinePoint, Surface, SurfaceRun } from "@/lib/line"
 const SURFACES: Record<Surface, [label: string, color: string]> = {
   asphalt: ["Asphalt", "#64748b"],
   bump: ["Bumpy road", "#a855f7"],
-  dirt: ["Dirt", "#92400e"],
+  dirt: ["Dirt", "#b8692e"],
   grass: ["Grass", "#22c55e"],
   ice: ["Ice", "#0ea5e9"],
   plastic: ["Plastic", "#eab308"],
-  wood: ["Wood", "#f97316"],
+  wood: ["Wood", "#6b3410"],
   metal: ["Metal", "#4f46e5"],
   sand: ["Sand", "#c9a45c"],
   snow: ["Snow", "#93c5fd"],
