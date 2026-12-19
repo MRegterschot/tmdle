@@ -32,6 +32,12 @@ const SURFACES: Record<Surface, [label: string, color: string]> = {
 
 type Mode = "surface" | "speed"
 
+// Roads are a softer shade of their surface, so the line stands out on them
+function shadeRoad(material: THREE.MeshLambertMaterial, dark: boolean) {
+  material.color.setScalar(dark ? 0.16 : 0.5)
+  material.emissive.setScalar(dark ? 0 : 0.22)
+}
+
 // Slow to fast, the way the line is coloured
 const SPEED_COLORS = [240, 180, 120, 60, 0].map((h) => `hsl(${h} 90% 48%)`)
 
@@ -252,7 +258,7 @@ export function LineViewer({
       shadowMaterial.color.set(dark ? "#cbd5e1" : "#334155")
       dropMaterial.color.copy(shadowMaterial.color)
       markerMaterial.color.set(dark ? "#ffffff" : "#111827")
-      roadRef.current?.color.set(dark ? "#334155" : "#cbd5e1")
+      if (roadRef.current) shadeRoad(roadRef.current, dark)
       outlineRef.current?.color.set(dark ? "#94a3b8" : "#475569")
     }
     const themeObserver = new MutationObserver(theme)
@@ -299,15 +305,22 @@ export function LineViewer({
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene || !track || !showBlocks) return
-    const { surface, outline } = buildTrackGeometry(track)
+    const { surface, outline } = buildTrackGeometry(
+      track,
+      points,
+      (surfaces ?? []).flatMap(([name, count]) =>
+        Array(count).fill(name === "air" ? null : SURFACES[name][1])
+      )
+    )
     const dark = document.documentElement.classList.contains("dark")
     const material = new THREE.MeshLambertMaterial({
-      color: dark ? "#334155" : "#cbd5e1",
+      vertexColors: true,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     })
+    shadeRoad(material, dark)
     const borderMaterial = new THREE.LineBasicMaterial({
       color: dark ? "#94a3b8" : "#475569",
     })
@@ -325,7 +338,7 @@ export function LineViewer({
       material.dispose()
       borderMaterial.dispose()
     }
-  }, [points, track, showBlocks])
+  }, [points, surfaces, track, showBlocks])
 
   // Separate from the scene, so switching keeps the camera where it is
   useEffect(() => {

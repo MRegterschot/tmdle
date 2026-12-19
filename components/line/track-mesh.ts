@@ -1,16 +1,69 @@
 import * as THREE from "three"
-import { blockSurface, ROAD_HALF_WIDTH, type Track } from "@/lib/blocks"
+import {
+  blockSurface,
+  ROAD_HALF_WIDTH,
+  type Track,
+  type Vec,
+} from "@/lib/blocks"
+import type { LinePoint } from "@/lib/line"
 
-export function buildTrackGeometry(track: Track) {
+const UNKNOWN = "#94a3b8"
+// How far a point of the line can be from a block's grid to count as on it
+const NEAR = 4
+const NEAR_UP = 2.5
+
+// The colour driven on most on a block
+function blockColor(
+  surface: Vec[][],
+  points: LinePoint[],
+  colors: (string | null)[]
+) {
+  const grid = surface.flat()
+  const xs = grid.map((p) => p[0])
+  const zs = grid.map((p) => p[2])
+  const [west, east] = [Math.min(...xs) - NEAR, Math.max(...xs) + NEAR]
+  const [south, north] = [Math.min(...zs) - NEAR, Math.max(...zs) + NEAR]
+  const counts = new Map<string, number>()
+  points.forEach(([x, y, z], i) => {
+    const color = colors[i]
+    if (!color || x < west || x > east || z < south || z > north) return
+    const near = grid.some(
+      (p) =>
+        Math.abs(p[0] - x) < NEAR &&
+        Math.abs(p[2] - z) < NEAR &&
+        Math.abs(p[1] - y) < NEAR_UP
+    )
+    if (near) counts.set(color, (counts.get(color) ?? 0) + 1)
+  })
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? UNKNOWN
+}
+
+// `colors` has the surface colour of every point, null in the air
+export function buildTrackGeometry(
+  track: Track,
+  points: LinePoint[],
+  colors: (string | null)[]
+) {
   const positions: number[] = []
+  const shades: number[] = []
   const indices: number[] = []
   const borders: number[] = []
   const down = new THREE.Vector3(0, -1, 0)
-  const addGrid = (grid: THREE.Vector3[][], downs: THREE.Vector3[]) => {
+  const addGrid = (
+    grid: THREE.Vector3[][],
+    downs: THREE.Vector3[],
+    rowColors: string[]
+  ) => {
     if (grid.length < 2 || grid[0].length < 2) return
     const base = positions.length / 3
     const width = grid[0].length
-    for (const row of grid) for (const p of row) positions.push(...p.toArray())
+    const rgb = rowColors.map((color) => new THREE.Color(color).toArray())
+    grid.forEach((row, i) =>
+      row.forEach((p) => {
+        positions.push(...p.toArray())
+        shades.push(...rgb[i])
+      })
+    )
     for (let i = 0; i < grid.length - 1; i++) {
       for (let j = 0; j < width - 1; j++) {
         const a = base + i * width + j
@@ -30,6 +83,7 @@ export function buildTrackGeometry(track: Track) {
         ...lowA.toArray(),
         ...lowB.toArray()
       )
+      shades.push(...rgb[i], ...rgb[k], ...rgb[i], ...rgb[k])
       indices.push(start, start + 1, start + 2, start + 1, start + 3, start + 2)
     }
     for (let i = 0; i < grid.length - 1; i++) {
@@ -44,13 +98,19 @@ export function buildTrackGeometry(track: Track) {
   for (const block of track.blocks) {
     const surface = blockSurface(block, 6)
     if (!surface) continue
+    const color = blockColor(surface, points, colors)
     addGrid(
       surface.map((row) =>
         row.map((p) => new THREE.Vector3(...p).addScaledVector(down, 0.4))
       ),
-      surface.map(() => down)
+      surface.map(() => down),
+      surface.map(() => color)
     )
   }
+  // Strips follow the line, so their positions are points of it
+  const colorAt = new Map(
+    points.map(([x, y, z], i) => [`${x},${y},${z}`, colors[i]])
+  )
   for (const strip of track.strips) {
     const samples = strip.filter(
       (p, i) =>
@@ -94,13 +154,20 @@ export function buildTrackGeometry(track: Track) {
         p.clone().addScaledVector(across, -ROAD_HALF_WIDTH * 0.6),
       ])
     }
-    addGrid(grid, downs)
+    const own = samples.map(([x, y, z]) => colorAt.get(`${x},${y},${z}`))
+    let color = own.find(Boolean) ?? UNKNOWN
+    addGrid(
+      grid,
+      downs,
+      own.map((c) => (color = c ?? color))
+    )
   }
   const surface = new THREE.BufferGeometry()
   surface.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(positions, 3)
   )
+  surface.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3))
   surface.setIndex(indices)
   surface.computeVertexNormals()
   const outline = new THREE.BufferGeometry()
