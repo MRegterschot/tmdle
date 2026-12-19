@@ -115,3 +115,41 @@ describe("SQLite store", () => {
     ).toBe("Display")
   })
 })
+
+describe("line store", () => {
+  it("keeps the first puzzle and thumbnails while refreshing options", () => {
+    const db = store()
+    const answer = { uid: "a", name: "01", campaign: "Fall 2026", record: 1000 }
+    const line = {
+      answer,
+      points: [[0, 0, 0, 10] as [number, number, number, number]],
+    }
+    const thumbnails = {
+      clear: Buffer.from("clear"),
+      blurred: Buffer.from("blurred"),
+    }
+    expect(db.getLine("2026-12-19")).toBeNull()
+    expect(db.getLineThumbnail("2026-12-19", "clear")).toBeNull()
+    expect(db.lineOptions()).toEqual([])
+    expect(db.usedLineMaps()).toEqual(new Set())
+    db.saveLine("2026-12-19", line, thumbnails, [answer])
+    expect(db.getLine("2026-12-19")).toEqual(line)
+    const other = { ...answer, uid: "b" }
+    db.saveLine(
+      "2026-12-19",
+      { ...line, answer: other },
+      { clear: Buffer.from("replacement"), blurred: Buffer.alloc(0) },
+      [answer, other]
+    )
+    expect(db.getLine("2026-12-19")).toEqual(line)
+    for (const kind of ["clear", "blurred"] as const)
+      expect(Buffer.from(db.getLineThumbnail("2026-12-19", kind)!)).toEqual(
+        thumbnails[kind]
+      )
+    expect(db.usedLineMaps()).toEqual(new Set(["a"]))
+    expect(db.lineOptions()).toEqual([answer, other])
+    db.saveLine("2026-12-20", { ...line, answer: other }, thumbnails, [other])
+    expect(db.usedLineMaps()).toEqual(new Set(["a", "b"]))
+    expect(db.lineOptions()).toEqual([other])
+  })
+})

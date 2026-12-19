@@ -1,0 +1,255 @@
+"use client"
+
+import { useEffect, useRef } from "react"
+import * as THREE from "three"
+import { OrbitControls } from "three/addons/controls/OrbitControls.js"
+import { Line2 } from "three/addons/lines/Line2.js"
+import { LineGeometry } from "three/addons/lines/LineGeometry.js"
+import { LineMaterial } from "three/addons/lines/LineMaterial.js"
+import { Button } from "@/components/ui/button"
+import type { LinePoint } from "@/lib/line"
+
+export function LineViewer({ points }: { points: LinePoint[] }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const messageRef = useRef<HTMLParagraphElement>(null)
+  const resetRef = useRef<() => void>(() => {})
+  const maxSpeed = points.reduce((max, point) => Math.max(max, point[3]), 0)
+
+  useEffect(() => {
+    const host = hostRef.current
+    const message = messageRef.current
+    if (!host || !message) return
+    message.hidden = true
+    if (points.length < 2) {
+      message.textContent = "No driving line available."
+      message.hidden = false
+      return
+    }
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
+    } catch {
+      message.textContent =
+        "This viewer needs WebGL to display the driving line."
+      message.hidden = false
+      return
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setClearColor(0, 0)
+    renderer.domElement.style.touchAction = "none"
+    renderer.domElement.setAttribute(
+      "aria-label",
+      "Interactive 3D driving line"
+    )
+    host.appendChild(renderer.domElement)
+    const scene = new THREE.Scene()
+    const vectors = points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
+    const bounds = new THREE.Box3().setFromPoints(vectors)
+    const center = bounds.getCenter(new THREE.Vector3())
+    const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 1)
+    const groundY = bounds.min.y - radius * 0.035
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      1,
+      radius / 1000,
+      radius * 100
+    )
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.maxPolarAngle = Math.PI / 2 - 0.02
+    controls.minDistance = radius * 0.08
+    controls.maxDistance = radius * 30
+    const geometry = new LineGeometry()
+    geometry.setPositions(vectors.flatMap((v) => v.toArray()))
+    const color = new THREE.Color()
+    geometry.setColors(
+      points.flatMap((p) => {
+        color.setHSL(
+          ((1 - Math.min(1, Math.max(0, p[3] / (maxSpeed || 1)))) * 2) / 3,
+          0.9,
+          0.48
+        )
+        return color.toArray()
+      })
+    )
+    const material = new LineMaterial({ linewidth: 4, vertexColors: true })
+    scene.add(new Line2(geometry, material))
+    const shadowGeometry = new THREE.BufferGeometry().setFromPoints(
+      vectors.map((v) => new THREE.Vector3(v.x, groundY, v.z))
+    )
+    const shadowMaterial = new THREE.LineBasicMaterial({
+      transparent: true,
+      opacity: 0.2,
+    })
+    scene.add(new THREE.Line(shadowGeometry, shadowMaterial))
+    const drops: THREE.Vector3[] = []
+    for (
+      let i = 0;
+      i < vectors.length;
+      i += Math.max(1, Math.ceil(vectors.length / 28))
+    ) {
+      drops.push(
+        vectors[i],
+        new THREE.Vector3(vectors[i].x, groundY, vectors[i].z)
+      )
+    }
+    const dropGeometry = new THREE.BufferGeometry().setFromPoints(drops)
+    const dropMaterial = new THREE.LineBasicMaterial({
+      transparent: true,
+      opacity: 0.13,
+    })
+    scene.add(new THREE.LineSegments(dropGeometry, dropMaterial))
+    const markerGeometry = new THREE.SphereGeometry(radius * 0.012, 12, 8)
+    const markerMaterial = new THREE.MeshBasicMaterial({ depthTest: false })
+    const marker = new THREE.Mesh(markerGeometry, markerMaterial)
+    marker.renderOrder = 2
+    marker.position.copy(vectors[0])
+    scene.add(marker)
+    const labels = ["Start", "Finish"].map((text, index) => {
+      const element = document.createElement("span")
+      element.textContent = text
+      element.className =
+        "pointer-events-none absolute rounded border border-border bg-background/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+      host.appendChild(element)
+      return { element, position: vectors[index ? vectors.length - 1 : 0] }
+    })
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    let frame = 0
+    let elapsed = 0
+    let previous = 0
+    let disposed = false
+    const projected = new THREE.Vector3()
+    const render = (now: number) => {
+      if (disposed || document.hidden) return
+      if (previous && !motion.matches) elapsed += now - previous
+      previous = now
+      controls.update()
+      // Panning must not put the camera beneath the height reference.
+      const lift = Math.max(0, groundY + radius * 0.01 - camera.position.y)
+      camera.position.y += lift
+      controls.target.y += lift
+      if (!motion.matches) {
+        const sample = (elapsed / 50) % (vectors.length - 1)
+        const index = Math.floor(sample)
+        marker.position.lerpVectors(
+          vectors[index],
+          vectors[index + 1],
+          sample - index
+        )
+      }
+      renderer.render(scene, camera)
+      for (const { element, position } of labels) {
+        projected.copy(position).project(camera)
+        element.hidden =
+          projected.z < -1 ||
+          projected.z > 1 ||
+          Math.abs(projected.x) > 1 ||
+          Math.abs(projected.y) > 1
+        element.style.left = `${((projected.x + 1) * host.clientWidth) / 2}px`
+        element.style.top = `${((1 - projected.y) * host.clientHeight) / 2}px`
+        element.style.transform = "translate(-50%, -130%)"
+      }
+      frame = requestAnimationFrame(render)
+    }
+    const reset = () => {
+      controls.target.copy(center)
+      const halfFov = THREE.MathUtils.degToRad(camera.fov / 2)
+      const angle = Math.min(
+        halfFov,
+        Math.atan(Math.tan(halfFov) * camera.aspect)
+      )
+      const distance = (radius / Math.sin(angle)) * 1.18
+      controls.maxDistance = Math.max(radius * 30, distance * 2)
+      camera.position
+        .copy(center)
+        .addScaledVector(new THREE.Vector3(1, 1.35, 1).normalize(), distance)
+      controls.update()
+    }
+    resetRef.current = reset
+    const resize = () => {
+      const width = Math.max(host.clientWidth, 1)
+      const height = Math.max(host.clientHeight, 1)
+      renderer.setSize(width, height)
+      material.resolution.set(width, height)
+      camera.aspect = width / height
+      camera.updateProjectionMatrix()
+      reset()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(host)
+    resize()
+    const theme = () => {
+      const dark = document.documentElement.classList.contains("dark")
+      shadowMaterial.color.set(dark ? "#cbd5e1" : "#334155")
+      dropMaterial.color.copy(shadowMaterial.color)
+      markerMaterial.color.set(dark ? "#ffffff" : "#111827")
+    }
+    const themeObserver = new MutationObserver(theme)
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    })
+    theme()
+    const visibility = () => {
+      cancelAnimationFrame(frame)
+      previous = 0
+      if (!document.hidden) frame = requestAnimationFrame(render)
+    }
+    document.addEventListener("visibilitychange", visibility)
+    frame = requestAnimationFrame(render)
+    return () => {
+      disposed = true
+      cancelAnimationFrame(frame)
+      resetRef.current = () => {}
+      document.removeEventListener("visibilitychange", visibility)
+      observer.disconnect()
+      themeObserver.disconnect()
+      controls.dispose()
+      for (const resource of [
+        geometry,
+        material,
+        shadowGeometry,
+        shadowMaterial,
+        dropGeometry,
+        dropMaterial,
+        markerGeometry,
+        markerMaterial,
+      ])
+        resource.dispose()
+      renderer.dispose()
+      renderer.domElement.remove()
+      labels.forEach(({ element }) => element.remove())
+    }
+  }, [points, maxSpeed])
+
+  return (
+    <div
+      role="region"
+      aria-label="3D driving line viewer"
+      className="relative h-[360px] overflow-hidden rounded-xl border border-border bg-background sm:h-[460px]"
+    >
+      <div ref={hostRef} className="absolute inset-0" />
+      <p
+        ref={messageRef}
+        hidden
+        className="absolute top-1/2 right-0 left-0 -translate-y-1/2 p-8 text-center text-sm text-muted-foreground"
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        className="absolute top-3 right-3"
+        onClick={() => resetRef.current()}
+      >
+        Reset view
+      </Button>
+      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs text-muted-foreground">
+        <span>slow</span>
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-20 rounded-full bg-linear-to-r from-blue-500 via-green-500 to-red-500"
+        />
+        <span>{Math.round(maxSpeed)} km/h</span>
+      </div>
+    </div>
+  )
+}

@@ -1,6 +1,7 @@
 "use client"
 
-import { FlagIcon } from "lucide-react"
+import Link from "next/link"
+import { FlagIcon, WaypointsIcon } from "lucide-react"
 
 import { DailyPlay } from "@/components/game/daily-play"
 import {
@@ -12,6 +13,7 @@ import { LeaderboardDialog } from "@/components/game/leaderboard-dialog"
 import { SoundButton } from "@/components/game/sound-button"
 import { useAccount } from "@/components/game/use-account"
 import { useStats } from "@/components/game/use-stats"
+import { buttonVariants } from "@/components/ui/button"
 
 export function Game() {
   const stats = useStats()
@@ -32,6 +34,13 @@ export function Game() {
           </div>
         </div>
         <nav className="flex shrink-0 items-center max-sm:*:px-1.5 sm:*:px-2.5">
+          <Link
+            href="/line"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            <WaypointsIcon aria-hidden="true" />
+            <span className="max-sm:sr-only">Line</span>
+          </Link>
           <HowToPlayDialog />
           <LeaderboardDialog signedIn={!!account?.user} />
           <CollectionDialog stats={stats} />

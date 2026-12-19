@@ -9,11 +9,17 @@ import type {
   LeaderboardEntry,
   DailyRoll,
 } from "@/lib/leaderboard"
+import type { LinePoint, MapOption } from "@/lib/line"
 import type { TmxMap } from "@/lib/tmx"
 
 export interface Player {
   accountId: string
   name: string
+}
+
+export interface StoredLine {
+  answer: MapOption & { record: number }
+  points: LinePoint[]
 }
 
 export const SESSION_DAYS = 90
@@ -35,6 +41,17 @@ const SCHEMA = `
     score INTEGER NOT NULL,
     map TEXT NOT NULL,
     PRIMARY KEY (date, account_id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS lines (
+    date TEXT PRIMARY KEY,
+    map_uid TEXT NOT NULL,
+    data TEXT NOT NULL,
+    clear BLOB NOT NULL,
+    blurred BLOB NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS line_options (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    maps TEXT NOT NULL
   ) STRICT;
 `
 
@@ -115,6 +132,51 @@ export function createStore(path: string) {
         JSON.stringify(map)
       )
       return getDaily(accountId, date)!
+    },
+
+    getLine(date: string): StoredLine | null {
+      const row = db.prepare("SELECT data FROM lines WHERE date = ?").get(date)
+      return row ? JSON.parse(String(row.data)) : null
+    },
+
+    // The first puzzle saved for a date stays.
+    saveLine(
+      date: string,
+      line: StoredLine,
+      thumbnails: { clear: Uint8Array; blurred: Uint8Array },
+      options: MapOption[]
+    ) {
+      db.prepare(
+        "INSERT OR REPLACE INTO line_options (id, maps) VALUES (1, ?)"
+      ).run(JSON.stringify(options))
+      db.prepare("INSERT OR IGNORE INTO lines VALUES (?, ?, ?, ?, ?)").run(
+        date,
+        line.answer.uid,
+        JSON.stringify(line),
+        thumbnails.clear,
+        thumbnails.blurred
+      )
+    },
+
+    getLineThumbnail(date: string, kind: "clear" | "blurred") {
+      const row = db
+        .prepare("SELECT clear, blurred FROM lines WHERE date = ?")
+        .get(date)
+      return row ? (row[kind] as Uint8Array<ArrayBuffer>) : null
+    },
+
+    usedLineMaps: () =>
+      new Set(
+        db
+          .prepare("SELECT map_uid FROM lines")
+          .all()
+          .map((r) => String(r.map_uid))
+      ),
+
+    // Every map that can be guessed.
+    lineOptions(): MapOption[] {
+      const row = db.prepare("SELECT maps FROM line_options").get()
+      return row ? JSON.parse(String(row.maps)) : []
     },
 
     getLeaderboard(

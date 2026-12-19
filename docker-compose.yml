@@ -6,6 +6,8 @@ services:
     environment:
       TRACKMANIA_CLIENT_ID: ${TRACKMANIA_CLIENT_ID:-}
       TRACKMANIA_CLIENT_SECRET: ${TRACKMANIA_CLIENT_SECRET:-}
+      NADEO_SERVICE_LOGIN: ${NADEO_SERVICE_LOGIN:-}
+      NADEO_SERVICE_PASSWORD: ${NADEO_SERVICE_PASSWORD:-}
     volumes: [tmdle-data:/app/data]
     networks:
       default:
