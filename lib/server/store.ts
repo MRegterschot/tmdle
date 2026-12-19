@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { DatabaseSync } from "node:sqlite"
@@ -9,7 +9,7 @@ import type {
   LeaderboardEntry,
   DailyRoll,
 } from "@/lib/leaderboard"
-import type { LinePoint, MapOption } from "@/lib/line"
+import type { LinePoint, LineRef, MapOption } from "@/lib/line"
 import { scoreDaily } from "@/lib/scoring"
 import { sharePath } from "@/lib/share"
 import type { TmxMap } from "@/lib/tmx"
@@ -22,6 +22,11 @@ export interface Player {
 export interface StoredLine {
   answer: MapOption & { record: number }
   points: LinePoint[]
+}
+
+export interface Thumbnails {
+  clear: Uint8Array<ArrayBuffer>
+  blurred: Uint8Array<ArrayBuffer>
 }
 
 export const SESSION_DAYS = 90
@@ -48,6 +53,13 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS lines (
     date TEXT PRIMARY KEY,
     map_uid TEXT NOT NULL,
+    data TEXT NOT NULL,
+    clear BLOB NOT NULL,
+    blurred BLOB NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS map_lines (
+    map_uid TEXT PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
     data TEXT NOT NULL,
     clear BLOB NOT NULL,
     blurred BLOB NOT NULL
@@ -152,21 +164,28 @@ export function createStore(path: string) {
           map: JSON.parse(String(r.map)) as TmxMap,
         })),
 
-    getLine(date: string): StoredLine | null {
-      const row = db.prepare("SELECT data FROM lines WHERE date = ?").get(date)
+    getLine(ref: LineRef): StoredLine | null {
+      const row =
+        "date" in ref
+          ? db.prepare("SELECT data FROM lines WHERE date = ?").get(ref.date)
+          : db.prepare("SELECT data FROM map_lines WHERE id = ?").get(ref.id)
       return row ? JSON.parse(String(row.data)) : null
     },
 
+    getLineThumbnails(ref: LineRef): Thumbnails | null {
+      const row =
+        "date" in ref
+          ? db
+              .prepare("SELECT clear, blurred FROM lines WHERE date = ?")
+              .get(ref.date)
+          : db
+              .prepare("SELECT clear, blurred FROM map_lines WHERE id = ?")
+              .get(ref.id)
+      return row ? (row as unknown as Thumbnails) : null
+    },
+
     // The first puzzle saved for a date stays.
-    saveLine(
-      date: string,
-      line: StoredLine,
-      thumbnails: { clear: Uint8Array; blurred: Uint8Array },
-      options: MapOption[]
-    ) {
-      db.prepare(
-        "INSERT OR REPLACE INTO line_options (id, maps) VALUES (1, ?)"
-      ).run(JSON.stringify(options))
+    saveLine(date: string, line: StoredLine, thumbnails: Thumbnails) {
       db.prepare("INSERT OR IGNORE INTO lines VALUES (?, ?, ?, ?, ?)").run(
         date,
         line.answer.uid,
@@ -176,12 +195,30 @@ export function createStore(path: string) {
       )
     },
 
-    getLineThumbnail(date: string, kind: "clear" | "blurred") {
-      const row = db
-        .prepare("SELECT clear, blurred FROM lines WHERE date = ?")
-        .get(date)
-      return row ? (row[kind] as Uint8Array<ArrayBuffer>) : null
+    // Keeps a map's line for reuse and returns its freeplay round ID.
+    saveMapLine(line: StoredLine, thumbnails: Thumbnails) {
+      db.prepare("INSERT OR IGNORE INTO map_lines VALUES (?, ?, ?, ?, ?)").run(
+        line.answer.uid,
+        randomUUID(),
+        JSON.stringify(line),
+        thumbnails.clear,
+        thumbnails.blurred
+      )
+      return this.getMapLineId(line.answer.uid)!
     },
+
+    getMapLineId(uid: string) {
+      const row = db
+        .prepare("SELECT id FROM map_lines WHERE map_uid = ?")
+        .get(uid)
+      return row ? String(row.id) : null
+    },
+
+    savedMapLines: () =>
+      db
+        .prepare("SELECT map_uid FROM map_lines")
+        .all()
+        .map((r) => String(r.map_uid)),
 
     usedLineMaps: () =>
       new Set(
@@ -190,6 +227,12 @@ export function createStore(path: string) {
           .all()
           .map((r) => String(r.map_uid))
       ),
+
+    saveLineOptions(options: MapOption[]) {
+      db.prepare(
+        "INSERT OR REPLACE INTO line_options (id, maps) VALUES (1, ?)"
+      ).run(JSON.stringify(options))
+    },
 
     // Every map that can be guessed.
     lineOptions(): MapOption[] {

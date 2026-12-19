@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { judge, lineNumber, lineShareText, type MapOption } from "@/lib/line"
+import {
+  judge,
+  lineNumber,
+  lineShareText,
+  lineThumbnailUrl,
+  searchLabel,
+  type MapOption,
+} from "@/lib/line"
 import { SITE_URL } from "@/lib/site"
 
 const answer = { uid: "a", name: "01", campaign: "Fall 2026", record: 12345 }
@@ -47,7 +54,7 @@ describe("line judging", () => {
       thumbnail: "clear",
     })
     expect(lineShareText(7, result)).toBe(
-      `TMdle Line #7 · 3/6\n🟥🟨🟩\n${SITE_URL}/line`
+      `TMdle Line #7 · 3/6\n🟥🟨🟩\n<${SITE_URL}/line>`
     )
   })
 
@@ -62,7 +69,7 @@ describe("line judging", () => {
       thumbnail: "clear",
     })
     expect(lineShareText(8, result)).toBe(
-      `TMdle Line #8 · X/6\n🟥🟥🟥🟥🟥🟥\n${SITE_URL}/line`
+      `TMdle Line #8 · X/6\n🟥🟥🟥🟥🟥🟥\n<${SITE_URL}/line>`
     )
   })
 
@@ -71,4 +78,71 @@ describe("line judging", () => {
       ["2026-12-18", "2026-12-19", "2026-12-20", "2027-01-01"].map(lineNumber)
     ).toEqual([0, 1, 2, 14])
   })
+})
+
+describe("freeplay helpers", () => {
+  it.each([[[]], [["b", "c"]]])(
+    "reveals the answer and all hints when giving up: %j",
+    (guesses) => {
+      const result = judge(guesses, answer, options, true)
+      expect(result.status).toBe("lost")
+      expect(result.results).toHaveLength(guesses.length)
+      expect(result.answer).toEqual({
+        uid: "a",
+        name: "01",
+        campaign: "Fall 2026",
+      })
+      expect(result.hints).toEqual({
+        record: 12345,
+        season: "Fall",
+        year: "2026",
+        thumbnail: "clear",
+      })
+    }
+  )
+
+  it.each([
+    [{ date: "2026-12-19" }, false, "date=2026-12-19&guesses=b%2Cc"],
+    [{ id: "round" }, false, "id=round&guesses=b%2Cc"],
+    [{ id: "round" }, true, "id=round&guesses=b%2Cc&gaveUp=1"],
+  ] as const)("builds a thumbnail URL for %j", (ref, gaveUp, query) => {
+    expect(lineThumbnailUrl(ref, ["b", "c"], gaveUp)).toBe(
+      `/api/line/thumbnail?${query}`
+    )
+  })
+})
+
+describe("EMC maps", () => {
+  const label = { uid: "l", name: "《label》", campaign: "EMC S1 2021 + S7" }
+  const maps = new Map<string, MapOption>([
+    ["l", label],
+    ["e", { uid: "e", name: "Epoh", campaign: "EMC S1 2021" }],
+    ["s", { uid: "s", name: "Sajs", campaign: "EMC S2 2022 + S7" }],
+  ])
+
+  it.each([
+    [1, { record: 48072 }],
+    [2, { record: 48072, year: "2021" }],
+    [3, { record: 48072, year: "2021", season: "1 (reused in 7)" }],
+    [4, { initial: "L", thumbnail: "blurred" }],
+    [5, { initial: "L", thumbnail: "clear" }],
+  ])("unlocks the year before the season: %i misses", (misses, expected) => {
+    const answer = { ...label, record: 48072 }
+    const { hints } = judge(Array(misses).fill("s"), answer, maps)
+    if (misses < 4) expect(hints).toEqual(expected)
+    else expect(hints).toMatchObject(expected)
+  })
+
+  it("matches on the original season only", () => {
+    const { results } = judge(["e", "s"], { ...label, record: 1 }, maps)
+    expect(results.map((r) => r.sameCampaign)).toEqual([true, false])
+  })
+})
+
+it("leaves the year out of EMC seasons in the search list only", () => {
+  const shown = (campaign: string) =>
+    searchLabel({ uid: "a", name: "", campaign })
+  expect(shown("EMC S1 2021")).toBe("EMC S1")
+  expect(shown("EMC S1 2021 + S7")).toBe("EMC S1 + S7")
+  expect(shown("Fall 2026")).toBe("Fall 2026")
 })

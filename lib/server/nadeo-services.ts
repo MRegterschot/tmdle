@@ -1,4 +1,5 @@
 import type { MapOption } from "@/lib/line"
+import { EMC_MAPS } from "@/lib/server/emc-maps"
 import { nadeoSlot } from "@/lib/server/rate-limit"
 import { stripTmFormat } from "@/lib/tm-format"
 import { USER_AGENT } from "@/lib/tmx"
@@ -7,6 +8,8 @@ import { USER_AGENT } from "@/lib/tmx"
 // from the public OAuth API in nadeo.ts.
 const CORE = "https://prod.trackmania.core.nadeo.online"
 const LIVE = "https://live-services.trackmania.nadeo.live"
+// Runs to consider per map, in case the record's replay is broken
+const TOP_RUNS = 5
 // Keeps the URL under the API's 8 KB limit
 const UIDS_PER_REQUEST = 200
 
@@ -56,7 +59,7 @@ export async function connect() {
   const live = await login("NadeoLiveServices")
 
   return {
-    // Maps of every official campaign, newest campaign first.
+    // Maps of every official campaign, newest campaign first, then EMC.
     async campaignMaps(): Promise<CampaignMap[]> {
       const res = await request(
         `${LIVE}/api/campaign/official?length=100&offset=0`,
@@ -65,11 +68,12 @@ export async function connect() {
       const { campaignList } = (await res.json()) as {
         campaignList: { name: string; playlist: { mapUid: string }[] }[]
       }
-      const campaigns = new Map(
-        campaignList.flatMap((c) =>
+      const campaigns = new Map([
+        ...campaignList.flatMap((c) =>
           c.playlist.map((m) => [m.mapUid, c.name] as const)
-        )
-      )
+        ),
+        ...EMC_MAPS,
+      ])
       const uids = [...campaigns.keys()]
 
       const infos = new Map<
@@ -96,7 +100,10 @@ export async function connect() {
         if (!info) return []
         return {
           uid,
-          name: stripTmFormat(info.name).trim(),
+          // EMC maps are named "EMC - Name", with varying spaces
+          name: stripTmFormat(info.name)
+            .replace(/^\s*EMC\s*-\s*/, "")
+            .trim(),
           campaign: campaigns.get(uid)!,
           mapId: info.mapId,
           thumbnailUrl: info.thumbnailUrl,
@@ -105,20 +112,20 @@ export async function connect() {
       })
     },
 
-    // The world record's time and replay file, or null if there's no record.
-    async worldRecord(map: CampaignMap) {
+    // The best runs of a map, fastest first.
+    async topRuns(map: CampaignMap): Promise<{ time: number; url: string }[]> {
       const top = await request(
-        `${LIVE}/api/token/leaderboard/group/Personal_Best/map/${map.uid}/top?onlyWorld=true&length=1&offset=0`,
+        `${LIVE}/api/token/leaderboard/group/Personal_Best/map/${map.uid}/top?onlyWorld=true&length=${TOP_RUNS}&offset=0`,
         live
       )
       const { tops } = (await top.json()) as {
         tops?: { top: { accountId: string }[] }[]
       }
-      const accountId = tops?.[0]?.top[0]?.accountId
-      if (!accountId) return null
+      const accounts = tops?.[0]?.top.map((t) => t.accountId) ?? []
+      if (!accounts.length) return []
 
       const params = new URLSearchParams({
-        accountIdList: accountId,
+        accountIdList: accounts.join(),
         mapId: map.mapId,
         gameMode: map.hasClones ? "TimeAttackClone" : "TimeAttack",
       })
@@ -126,15 +133,13 @@ export async function connect() {
         `${CORE}/v2/mapRecords/by-account/?${params}`,
         core
       )
-      const [record] = (await res.json()) as {
+      const records = (await res.json()) as {
         url: string
         recordScore: { time: number }
       }[]
-      if (!record) return null
-      return {
-        time: record.recordScore.time,
-        replay: await download(record.url),
-      }
+      return records
+        .map((r) => ({ time: r.recordScore.time, url: r.url }))
+        .sort((a, b) => a.time - b.time)
     },
   }
 }

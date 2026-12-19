@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import type { MapOption } from "@/lib/line"
+import { searchLabel, type MapOption } from "@/lib/line"
 import { Button } from "@/components/ui/button"
 import {
   Combobox,
@@ -12,6 +12,10 @@ import {
   ComboboxLabel,
   ComboboxList,
 } from "@/components/ui/combobox"
+
+// Ignores case and accents
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
 export function GuessInput({
   options,
@@ -27,15 +31,16 @@ export function GuessInput({
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const available = options.filter((option) => !guesses.includes(option.uid))
-  const words = query.toLowerCase().trim().split(/\s+/)
+  const words = plain(query).trim().split(/\s+/)
   const matches = available
     .filter((option) => {
-      const parts = `${option.name} ${option.campaign}`
-        .toLowerCase()
-        .split(/\s+/)
-      // Not `includes`: "02" would match every 2020 and 2022 map
+      const text = plain(`${option.name} ${option.campaign}`)
+      const parts = text.split(/\s+/)
+      // Numbers must start or end a word: "02" is also in every 2020 and 2022
       return words.every((word) =>
-        parts.some((part) => part.startsWith(word) || part.endsWith(word))
+        /^\d+$/.test(word)
+          ? parts.some((part) => part.startsWith(word) || part.endsWith(word))
+          : text.includes(word)
       )
     })
     .slice(0, 50)
@@ -56,7 +61,7 @@ export function GuessInput({
           }
         >
           <ComboboxLabel className="mb-2 block text-sm font-medium">
-            Campaign map
+            Map
           </ComboboxLabel>
           <ComboboxInput placeholder="Search map or season…" />
           <ComboboxContent>
@@ -71,7 +76,7 @@ export function GuessInput({
                   <span>
                     {option.name}
                     <span className="ml-2 text-xs text-muted-foreground">
-                      {option.campaign}
+                      {searchLabel(option)}
                     </span>
                   </span>
                 </ComboboxItem>

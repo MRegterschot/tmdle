@@ -8,11 +8,50 @@ export const MAX_GUESSES = 6
 // Metres from the start (Y is up, right-handed), then speed in km/h. 50 ms apart.
 export type LinePoint = [x: number, y: number, z: number, speed: number]
 
+export type LineCategory = "seasonal" | "emc"
+
 export interface MapOption {
   uid: string
   name: string
-  // Season and year, e.g. "Fall 2026"
+  // "Fall 2026", "EMC S1 2021", or "EMC S1 2021 + S7" for a map reused later
   campaign: string
+}
+
+export const categoryOf = (map: MapOption): LineCategory =>
+  map.campaign.startsWith("EMC ") ? "emc" : "seasonal"
+
+// A reused map counts as its original season
+const originalCampaign = (map?: MapOption) => map?.campaign.split(" + ")[0]
+
+// Campaign as shown in the search list, where EMC seasons go without their year
+export const searchLabel = (map: MapOption) =>
+  map.campaign.replace(/^(EMC S\d+) \d{4}/, "$1")
+
+// What each miss unlocks, in order. A season gives away its year for EMC maps,
+// so there the year comes first.
+function hintSteps(map: MapOption & { record: number }): LineHints[] {
+  const record = { record: map.record }
+  if (categoryOf(map) === "seasonal") {
+    const [season, year] = map.campaign.split(" ")
+    return [
+      record,
+      { season },
+      { year },
+      { thumbnail: "blurred" },
+      { thumbnail: "clear" },
+    ]
+  }
+  const [original, reused] = map.campaign.split(" + S")
+  const [, code, year] = original.split(" ")
+  const season = code.slice(1)
+  const initial = map.name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()
+  return [
+    record,
+    { year },
+    { season: reused ? `${season} (reused in ${reused})` : season },
+    { initial, thumbnail: "blurred" },
+    { thumbnail: "clear" },
+  ]
 }
 
 export interface LinePuzzle {
@@ -22,12 +61,24 @@ export interface LinePuzzle {
   options: MapOption[]
 }
 
-// Each wrong guess unlocks the next hint, in this order.
+// A freeplay round. The ID says nothing about which map it is.
+export interface LineRound {
+  id: string
+  points: LinePoint[]
+  options: MapOption[]
+}
+
+// Which line is being guessed: a daily by its date, or a freeplay round
+export type LineRef = { date: string } | { id: string }
+
+// Each wrong guess unlocks the next hint; hintSteps has the order.
 export interface LineHints {
   // World record in milliseconds
   record?: number
   season?: string
   year?: string
+  // First letter of the name, only for EMC maps
+  initial?: string
   thumbnail?: "blurred" | "clear"
 }
 
@@ -48,32 +99,36 @@ export interface LineProgress {
 export const lineNumber = (date: string) =>
   Math.round((Date.parse(date) - Date.parse(LINE_EPOCH)) / 86_400_000) + 1
 
-export const lineThumbnailUrl = (date: string, guesses: string[]) =>
-  `/api/line/thumbnail?${new URLSearchParams({ date, guesses: guesses.join() })}`
+export const lineThumbnailUrl = (
+  ref: LineRef,
+  guesses: string[],
+  gaveUp = false
+) =>
+  `/api/line/thumbnail?${new URLSearchParams({
+    ...ref,
+    guesses: guesses.join(),
+    ...(gaveUp && { gaveUp: "1" }),
+  })}`
 
 // Judges a whole game at once, so the server keeps no per-player state.
 export function judge(
   guesses: string[],
   answer: MapOption & { record: number },
-  options: Map<string, MapOption>
+  options: Map<string, MapOption>,
+  gaveUp = false
 ): LineProgress {
   const results = guesses.map((uid) => ({
     uid,
     correct: uid === answer.uid,
-    sameCampaign: options.get(uid)?.campaign === answer.campaign,
+    sameCampaign:
+      originalCampaign(options.get(uid)) === originalCampaign(answer),
   }))
   const won = results.some((r) => r.correct)
-  const over = won || results.length >= MAX_GUESSES
+  const over = won || gaveUp || results.length >= MAX_GUESSES
   const misses = over ? MAX_GUESSES : results.length
-  const [season, year] = answer.campaign.split(" ")
   return {
     results,
-    hints: {
-      ...(misses >= 1 && { record: answer.record }),
-      ...(misses >= 2 && { season }),
-      ...(misses >= 3 && { year }),
-      ...(misses >= 4 && { thumbnail: misses >= 5 ? "clear" : "blurred" }),
-    },
+    hints: Object.assign({}, ...hintSteps(answer).slice(0, misses)),
     status: won ? "won" : over ? "lost" : "playing",
     answer: over
       ? { uid: answer.uid, name: answer.name, campaign: answer.campaign }
@@ -89,6 +144,7 @@ export function lineShareText(number: number, progress: LineProgress) {
   return [
     `TMdle Line #${number} · ${score}/${MAX_GUESSES}`,
     progress.results.map(square).join(""),
-    `${SITE_URL}/line`,
+    // Angle brackets stop Discord from adding an embed
+    `<${SITE_URL}/line>`,
   ].join("\n")
 }

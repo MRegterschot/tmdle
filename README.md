@@ -20,7 +20,9 @@ Thresholds were tuned on about 5,200 random TMX maps.
 
 At `/line`, everyone gets the same puzzle each day: a 3D line showing where the world record run drove on an official campaign map. You have six guesses. A wrong guess tells you whether the map is from the right season, and unlocks the next hint: the world record time, the season, the year, a blurred thumbnail and finally the clear one.
 
-The first visitor of the day triggers the build: the server picks a random map that hasn't been used, downloads its world record replay and stores the line in SQLite. Requests to Nadeo are limited to two per second.
+Freeplay at `/line/free` has the same rules, as often as you like, in two categories: all official seasonal campaigns, and EMC seasons 1 to 8. For EMC maps the year unlocks before the season, and the first letter of the name comes with the blurred thumbnail. Maps don't repeat until you've had them all, and today's daily map is left out. A line is fetched from Nadeo the first time its map comes up and stored for reuse.
+
+The first visitor of the day triggers the daily's build: the server picks a random map that hasn't been used, downloads its world record replay and stores the line in SQLite. Requests to Nadeo are limited to two per second.
 
 ## Scoring
 

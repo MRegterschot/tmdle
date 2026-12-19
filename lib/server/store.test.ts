@@ -182,28 +182,75 @@ describe("line store", () => {
       clear: Buffer.from("clear"),
       blurred: Buffer.from("blurred"),
     }
-    expect(db.getLine("2026-12-19")).toBeNull()
-    expect(db.getLineThumbnail("2026-12-19", "clear")).toBeNull()
+    expect(db.getLine({ date: "2026-12-19" })).toBeNull()
+    expect(db.getLineThumbnails({ date: "2026-12-19" })).toBeNull()
     expect(db.lineOptions()).toEqual([])
     expect(db.usedLineMaps()).toEqual(new Set())
-    db.saveLine("2026-12-19", line, thumbnails, [answer])
-    expect(db.getLine("2026-12-19")).toEqual(line)
+    db.saveLine("2026-12-19", line, thumbnails)
+    db.saveLineOptions([answer])
+    expect(db.getLine({ date: "2026-12-19" })).toEqual(line)
     const other = { ...answer, uid: "b" }
     db.saveLine(
       "2026-12-19",
       { ...line, answer: other },
-      { clear: Buffer.from("replacement"), blurred: Buffer.alloc(0) },
-      [answer, other]
+      { clear: Buffer.from("replacement"), blurred: Buffer.alloc(0) }
     )
-    expect(db.getLine("2026-12-19")).toEqual(line)
+    db.saveLineOptions([answer, other])
+    expect(db.getLine({ date: "2026-12-19" })).toEqual(line)
     for (const kind of ["clear", "blurred"] as const)
-      expect(Buffer.from(db.getLineThumbnail("2026-12-19", kind)!)).toEqual(
-        thumbnails[kind]
-      )
+      expect(
+        Buffer.from(db.getLineThumbnails({ date: "2026-12-19" })![kind])
+      ).toEqual(thumbnails[kind])
     expect(db.usedLineMaps()).toEqual(new Set(["a"]))
     expect(db.lineOptions()).toEqual([answer, other])
-    db.saveLine("2026-12-20", { ...line, answer: other }, thumbnails, [other])
+    db.saveLine("2026-12-20", { ...line, answer: other }, thumbnails)
+    db.saveLineOptions([other])
     expect(db.usedLineMaps()).toEqual(new Set(["a", "b"]))
     expect(db.lineOptions()).toEqual([other])
   })
+})
+
+it("keeps stable map IDs and first data, separate from daily lines", () => {
+  const db = store()
+  const line = {
+    answer: { uid: "a", name: "Map", campaign: "Fall 2026", record: 50 },
+    points: [[0, 0, 0, 10] as [number, number, number, number]],
+  }
+  const thumbnails = {
+    clear: Buffer.from("clear"),
+    blurred: Buffer.from("blurred"),
+  }
+  expect(db.getMapLineId("a")).toBeNull()
+  expect(db.savedMapLines()).toEqual([])
+  expect(db.getLine({ id: "missing" })).toBeNull()
+  expect(db.getLineThumbnails({ id: "missing" })).toBeNull()
+  const id = db.saveMapLine(line, thumbnails)
+  expect(
+    db.saveMapLine(
+      { ...line, answer: { ...line.answer, name: "Changed" } },
+      { clear: Buffer.alloc(0), blurred: Buffer.alloc(0) }
+    )
+  ).toBe(id)
+  expect(db.getMapLineId("a")).toBe(id)
+  expect(db.getLine({ id })).toEqual(line)
+  expect(db.savedMapLines()).toEqual(["a"])
+  expect(db.usedLineMaps()).toEqual(new Set())
+  for (const kind of ["clear", "blurred"] as const)
+    expect(Buffer.from(db.getLineThumbnails({ id })![kind])).toEqual(
+      thumbnails[kind]
+    )
+  expect(db.getLine({ date: id })).toBeNull()
+  db.saveLine(
+    id,
+    { ...line, answer: { ...line.answer, uid: "daily" } },
+    { clear: Buffer.from("daily"), blurred: Buffer.alloc(0) }
+  )
+  expect(db.getLine({ date: id })?.answer.uid).toBe("daily")
+  expect(db.getLine({ id })).toEqual(line)
+  expect(
+    Buffer.from(db.getLineThumbnails({ date: id })!.clear).toString()
+  ).toBe("daily")
+  expect(Buffer.from(db.getLineThumbnails({ id })!.clear)).toEqual(
+    thumbnails.clear
+  )
 })
