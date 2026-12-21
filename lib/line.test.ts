@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  categoryOf,
+  isLineCategory,
   judge,
   lineNumber,
   lineShareText,
   lineThumbnailUrl,
+  sameCampaignLabel,
   searchLabel,
   type MapOption,
   type SurfaceRun,
@@ -175,3 +178,70 @@ it.each(["Fall 2026", "EMC S1 2021"])(
     }
   }
 )
+
+describe("line categories", () => {
+  it.each([
+    ["Fall 2026", "seasonal", "Fall 2026"],
+    ["EMC S1 2021", "emc", "EMC S1"],
+    ["EMC S1 2021 + S7", "emc", "EMC S1 + S7"],
+    ["TMGL Fall 2020", "tmgl", "Fall 2020"],
+    ["TMWT 2023 Stage 1", "tmwt", "2023 Stage 1"],
+    ["TMWT 2024", "tmwt", "2024"],
+    ["TMWC 2021", "tmwc", "2021"],
+    ["Weekly Shorts 2026 Week 106", "shorts", "Week 106"],
+    ["Red Bull Faster 2025", "faster", "2025"],
+    ["XPEVO 2024", "xpevo", "2024"],
+  ])("classifies and labels %s", (campaign, category, label) => {
+    const map = { ...answer, campaign }
+    expect(categoryOf(map)).toBe(category)
+    expect(searchLabel(map)).toBe(label)
+  })
+
+  it.each([
+    ["seasonal", "season"],
+    ["emc", "season"],
+    ["tmgl", "season"],
+    ["tmwt", "stage"],
+    ["tmwc", "year"],
+    ["shorts", "week"],
+  ] as const)(
+    "accepts %s and describes campaign matches",
+    (category, label) => {
+      expect(isLineCategory(category)).toBe(true)
+      expect(sameCampaignLabel(category)).toBe(label)
+    }
+  )
+
+  it.each([undefined, null, "", "TMGL", "unknown", 1, {}, []])(
+    "rejects an invalid category: %j",
+    (value) => expect(isLineCategory(value)).toBe(false)
+  )
+
+  it.each([
+    ["TMGL Fall 2020", { season: "Fall" }, { year: "2020" }],
+    ["TMWT 2023 Stage 1", { year: "2023" }, { season: "Stage 1" }],
+    ["TMWT 2024", { year: "2024" }, { season: "None" }],
+    ["TMWC 2021", { year: "2021" }, {}],
+    ["Weekly Shorts 2026 Week 106", { year: "2026" }, { season: "Week 106" }],
+  ])("unlocks hints in campaign order for %s", (campaign, first, second) => {
+    const map = { ...answer, campaign }
+    const hints = [0, 1, 2, 3, 4, 5].map(
+      (misses) => judge(Array(misses).fill("b"), map, options).hints
+    )
+    const record = { record: 12345, holder: "Driver" }
+    const surface = { ...record, surfaces }
+    const initial = { ...surface, ...first }
+    const blurred = { ...initial, ...second, thumbnail: "blurred" }
+    expect(hints).toEqual([
+      {},
+      record,
+      surface,
+      initial,
+      blurred,
+      { ...blurred, thumbnail: "clear" },
+    ])
+    if (campaign === "TMWC 2021") {
+      for (const hint of hints) expect(hint).not.toHaveProperty("season")
+    }
+  })
+})

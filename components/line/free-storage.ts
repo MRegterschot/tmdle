@@ -1,4 +1,4 @@
-import type { LineCategory } from "@/lib/line"
+import { LINE_CATEGORIES, isLineCategory, type LineCategory } from "@/lib/line"
 
 export interface FreeStats {
   // UIDs of finished maps, so they don't come round again too soon
@@ -16,7 +16,10 @@ const KEY = "tmdle:line:free:v1"
 const NONE: FreeStats = { seen: [], played: 0, won: 0 }
 const EMPTY: FreeSave = {
   category: "seasonal",
-  stats: { seasonal: NONE, emc: NONE },
+  stats: Object.fromEntries(LINE_CATEGORIES.map((c) => [c, NONE])) as Record<
+    LineCategory,
+    FreeStats
+  >,
 }
 
 let cache: FreeSave | null = null
@@ -38,11 +41,10 @@ function load(): FreeSave {
   try {
     const value = JSON.parse(window.localStorage.getItem(KEY) ?? "null")
     return {
-      category: value?.category === "emc" ? "emc" : "seasonal",
-      stats: {
-        seasonal: parseStats(value?.stats?.seasonal),
-        emc: parseStats(value?.stats?.emc),
-      },
+      category: isLineCategory(value?.category) ? value.category : "seasonal",
+      stats: Object.fromEntries(
+        LINE_CATEGORIES.map((c) => [c, parseStats(value?.stats?.[c])])
+      ) as Record<LineCategory, FreeStats>,
     }
   } catch {
     return EMPTY

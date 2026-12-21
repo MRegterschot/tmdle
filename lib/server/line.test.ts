@@ -356,6 +356,19 @@ describe("freeplay rounds", () => {
     expect(checkGuesses({ id: seasonal.id, guesses: ["e"] })).toBeNull()
   })
 
+  it("only offers TMWC maps in a TMWC round", async () => {
+    const tmwc = { ...maps[2], uid: "w", campaign: "TMWC 2021" }
+    const tmgl = { ...maps[3], uid: "g", campaign: "TMGL Fall 2020" }
+    const tmwt = { ...maps[4], uid: "t", campaign: "TMWT 2024" }
+    campaignMaps.mockResolvedValue([...maps, tmwc, tmgl, tmwt])
+    const round = await server.freeplayRound("tmwc", ["w"])
+    expect(round.options.map((m) => m.uid)).toEqual(["w"])
+    expect(db.getLine({ id: round.id })?.answer.uid).toBe("w")
+    expect(checkGuesses({ id: round.id, guesses: ["1"] })).toBeNull()
+    expect(checkGuesses({ id: round.id, guesses: ["g"] })).toBeNull()
+    expect(checkGuesses({ id: round.id, guesses: ["t"] })).toBeNull()
+  })
+
   it("only picks seasonal maps for the daily, even once all are used", async () => {
     const emc = maps.map((m) => ({
       ...m,

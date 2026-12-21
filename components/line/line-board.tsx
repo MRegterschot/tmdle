@@ -13,6 +13,8 @@ import {
 import {
   MAX_GUESSES,
   lineThumbnailUrl,
+  CATEGORY_INFO,
+  sameCampaignLabel,
   type LineCategory,
   type LineProgress,
   type LineRound,
@@ -71,6 +73,12 @@ function Thumbnail({ kind, src }: { kind: "blurred" | "clear"; src: string }) {
   )
 }
 
+type HintSlot = [
+  label: string,
+  value: string | null | undefined,
+  misses: number,
+]
+
 export function LineBoard({
   puzzle,
   progress,
@@ -117,12 +125,9 @@ export function LineBoard({
   // Gone after the first guess, so the hints, line and search fit on one screen
   const showIntro = !guesses.length && !over
   const hints = progress.hints
-  const isEmc = category === "emc"
-  const hintSlots: [
-    label: string,
-    value: string | null | undefined,
-    misses: number,
-  ][] = [
+  const { seasonLabel, yearFirst } = CATEGORY_INFO[category]
+  const sameLabel = sameCampaignLabel(category)
+  const hintSlots: HintSlot[] = [
     [
       "World record",
       hints.record === undefined
@@ -140,8 +145,10 @@ export function LineBoard({
           : null,
       2,
     ],
-    ["Season", hints.season, isEmc ? 4 : 3],
-    ["Year", hints.year, isEmc ? 3 : 4],
+    ...(seasonLabel
+      ? [[seasonLabel, hints.season, yearFirst ? 4 : 3] as HintSlot]
+      : []),
+    ["Year", hints.year, yearFirst ? 3 : 4],
     [
       "Thumbnail",
       hints.thumbnail && (hints.thumbnail === "clear" ? "Clear" : "Blurred"),
@@ -336,7 +343,7 @@ export function LineBoard({
                       {result.correct
                         ? "Correct"
                         : result.sameCampaign
-                          ? "Right season"
+                          ? `Right ${sameLabel}`
                           : "Wrong"}
                     </span>
                   </li>

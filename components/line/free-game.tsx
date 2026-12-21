@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import {
+  CATEGORY_INFO,
+  LINE_CATEGORIES,
   MAX_GUESSES,
+  sameCampaignLabel,
   type LineCategory,
   type LineProgress,
   type LineRound,
@@ -138,7 +141,7 @@ export function FreeGame() {
       const last = next.results.at(-1)
       setAnnouncement(
         next.status === "playing"
-          ? `Guess ${next.results.length}: ${last?.sameCampaign ? "Right season." : "Wrong map."}`
+          ? `Guess ${next.results.length}: ${last?.sameCampaign ? `Right ${sameCampaignLabel(category)}.` : "Wrong map."}`
           : `${next.status === "won" ? "You found it!" : "The map was"} ${next.answer?.name}, ${next.answer?.campaign}`
       )
       if (next.status !== "playing" && next.answer && !counted.current) {
@@ -177,15 +180,17 @@ export function FreeGame() {
         <div className="flex justify-center">
           <SegmentedControl
             aria-label="Map category"
+            className="flex-wrap justify-center"
             value={category}
             onValueChange={(value) => {
               if (value) switchCategory(value as LineCategory)
             }}
           >
-            <SegmentedControlItem value="seasonal">
-              Seasonal campaigns
-            </SegmentedControlItem>
-            <SegmentedControlItem value="emc">EMC</SegmentedControlItem>
+            {LINE_CATEGORIES.map((c) => (
+              <SegmentedControlItem key={c} value={c}>
+                {CATEGORY_INFO[c].label}
+              </SegmentedControlItem>
+            ))}
           </SegmentedControl>
         </div>
       }

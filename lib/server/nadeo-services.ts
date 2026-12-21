@@ -1,5 +1,6 @@
 import type { MapOption } from "@/lib/line"
 import { EMC_MAPS } from "@/lib/server/emc-maps"
+import { ESPORTS_CAMPAIGNS } from "@/lib/server/esports-maps"
 import { nadeoSlot } from "@/lib/server/rate-limit"
 import { stripTmFormat } from "@/lib/tm-format"
 import { USER_AGENT } from "@/lib/tmx"
@@ -12,6 +13,8 @@ const LIVE = "https://live-services.trackmania.nadeo.live"
 const TOP_RUNS = 5
 // Keeps the URL under the API's 8 KB limit
 const UIDS_PER_REQUEST = 200
+// Every week since they started in 2024, with room to spare
+const SHORTS_WEEKS = 500
 
 export interface CampaignMap extends MapOption {
   mapId: string
@@ -66,7 +69,8 @@ export async function connect() {
   const live = await login("NadeoLiveServices")
 
   return {
-    // Maps of every official campaign, newest campaign first, then EMC.
+    // Maps of every official campaign, newest campaign first, then EMC, the
+    // esports events and the Weekly Shorts.
     async campaignMaps(): Promise<CampaignMap[]> {
       const res = await request(
         `${LIVE}/api/campaign/official?length=100&offset=0`,
@@ -75,11 +79,35 @@ export async function connect() {
       const { campaignList } = (await res.json()) as {
         campaignList: { name: string; playlist: { mapUid: string }[] }[]
       }
+      const shorts = await request(
+        `${LIVE}/api/campaign/weekly-shorts?length=${SHORTS_WEEKS}&offset=0`,
+        live
+      )
+      const { campaignList: weeks } = (await shorts.json()) as {
+        campaignList: {
+          year: number
+          week: number
+          startTimestamp: number
+          playlist: { mapUid: string }[]
+        }[]
+      }
       const campaigns = new Map([
         ...campaignList.flatMap((c) =>
           c.playlist.map((m) => [m.mapUid, c.name] as const)
         ),
         ...EMC_MAPS,
+        ...ESPORTS_CAMPAIGNS.flatMap(([campaign, uids]) =>
+          uids.map((uid) => [uid, campaign] as const)
+        ),
+        ...weeks
+          // Next week's maps can already be listed
+          .filter((w) => w.startTimestamp * 1000 <= Date.now())
+          .flatMap((w) =>
+            w.playlist.map(
+              (m) =>
+                [m.mapUid, `Weekly Shorts ${w.year} Week ${w.week}`] as const
+            )
+          ),
       ])
       const uids = [...campaigns.keys()]
 
@@ -108,9 +136,10 @@ export async function connect() {
         if (!info) return []
         return {
           uid,
-          // EMC maps are named "EMC - Name", with varying spaces
+          // Event maps are named "EMC - Name" or "TMWT25 - Name", with varying spaces.
+          // The year would give the campaign away.
           name: stripTmFormat(info.name)
-            .replace(/^\s*EMC\s*-\s*/, "")
+            .replace(/^\s*(EMC|TMW[CT]\d*|XPEVO\d*)\s*-\s*/i, "")
             .trim(),
           campaign: campaigns.get(uid)!,
           mapId: info.mapId,

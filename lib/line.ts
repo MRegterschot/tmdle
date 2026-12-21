@@ -9,12 +9,82 @@ export const MAX_GUESSES = 6
 // Metres from the start (Y is up, right-handed), then speed in km/h. 50 ms apart.
 export type LinePoint = [x: number, y: number, z: number, speed: number]
 
-export type LineCategory = "seasonal" | "emc"
+export const LINE_CATEGORIES = [
+  "seasonal",
+  "emc",
+  "tmgl",
+  "tmwt",
+  "tmwc",
+  "shorts",
+  "faster",
+  "xpevo",
+] as const
+export type LineCategory = (typeof LINE_CATEGORIES)[number]
+
+interface CategoryInfo {
+  label: string
+  // Start of the campaign name; seasonal campaigns have none
+  prefix: string
+  // What the part of the campaign after the year is called; null when there is none
+  seasonLabel: string | null
+  // The year narrows the list down less than the season, so it's given away first
+  yearFirst: boolean
+}
+
+export const CATEGORY_INFO: Record<LineCategory, CategoryInfo> = {
+  seasonal: {
+    label: "Seasonal",
+    prefix: "",
+    seasonLabel: "Season",
+    yearFirst: false,
+  },
+  emc: { label: "EMC", prefix: "EMC ", seasonLabel: "Season", yearFirst: true },
+  tmgl: {
+    label: "TMGL",
+    prefix: "TMGL ",
+    seasonLabel: "Season",
+    yearFirst: false,
+  },
+  tmwt: {
+    label: "TMWT",
+    prefix: "TMWT ",
+    seasonLabel: "Stage",
+    yearFirst: true,
+  },
+  tmwc: { label: "TMWC", prefix: "TMWC ", seasonLabel: null, yearFirst: true },
+  shorts: {
+    label: "Weekly Shorts",
+    prefix: "Weekly Shorts ",
+    seasonLabel: "Week",
+    yearFirst: true,
+  },
+  faster: {
+    label: "Red Bull Faster",
+    prefix: "Red Bull Faster ",
+    seasonLabel: null,
+    yearFirst: true,
+  },
+  xpevo: {
+    label: "XPEVO",
+    prefix: "XPEVO ",
+    seasonLabel: null,
+    yearFirst: true,
+  },
+}
+
+// What a guess from the answer's campaign got right: "season", "stage", "year" or "week"
+export const sameCampaignLabel = (category: LineCategory) =>
+  (CATEGORY_INFO[category].seasonLabel ?? "Year").toLowerCase()
+
+export const isLineCategory = (value: unknown): value is LineCategory =>
+  LINE_CATEGORIES.includes(value as LineCategory)
 
 export interface MapOption {
   uid: string
   name: string
-  // "Fall 2026", "EMC S1 2021", or "EMC S1 2021 + S7" for a map reused later
+  // "Fall 2026", "EMC S1 2021", "EMC S1 2021 + S7" for a reused map, "TMGL Fall 2020",
+  // "TMWT 2023 Stage 1", "TMWT 2024", "TMWC 2021", "Weekly Shorts 2026 Week 106",
+  // "Red Bull Faster 2025" or "XPEVO 2023"
   campaign: string
 }
 
@@ -47,42 +117,55 @@ export interface LineAnswer extends MapOption {
 }
 
 export const categoryOf = (map: MapOption): LineCategory =>
-  map.campaign.startsWith("EMC ") ? "emc" : "seasonal"
+  LINE_CATEGORIES.find(
+    (c) => c !== "seasonal" && map.campaign.startsWith(CATEGORY_INFO[c].prefix)
+  ) ?? "seasonal"
 
 // A reused map counts as its original season
 const originalCampaign = (map?: MapOption) => map?.campaign.split(" + ")[0]
 
-// Campaign as shown in the search list, where EMC seasons go without their year
-export const searchLabel = (map: MapOption) =>
-  map.campaign.replace(/^(EMC S\d+) \d{4}/, "$1")
+// Campaign as shown in the search list: EMC seasons go without their year,
+// and other events without the name of the event.
+export function searchLabel(map: MapOption) {
+  const category = categoryOf(map)
+  if (category === "emc") return map.campaign.replace(/^(EMC S\d+) \d{4}/, "$1")
+  const rest = map.campaign.slice(CATEGORY_INFO[category].prefix.length)
+  return category === "shorts" ? rest.replace(/^\d{4} /, "") : rest
+}
 
-// What each miss unlocks, in order. A season gives away its year for EMC maps,
-// so there the year comes first.
+// The year and the rest of a campaign name, "Fall" or "Stage 1"
+function campaignParts(map: MapOption): { year: string; season?: string } {
+  const category = categoryOf(map)
+  if (category === "emc") {
+    const [original, reused] = map.campaign.split(" + S")
+    const [, code, year] = original.split(" ")
+    const season = code.slice(1)
+    return { year, season: reused ? `${season} (reused in ${reused})` : season }
+  }
+  const rest = map.campaign.slice(CATEGORY_INFO[category].prefix.length)
+  const year = rest.match(/\b\d{4}\b/)?.[0] ?? ""
+  const season = rest.replace(year, "").replace(/\s+/g, " ").trim()
+  // TMWT 2024 wasn't split into stages
+  return { year, season: season || "None" }
+}
+
+// What each miss unlocks, in order. Where the season gives away its year, as an
+// EMC season does, the year comes first.
 function hintSteps(map: LineAnswer): LineHints[] {
   const record = { record: map.record, holder: map.holder }
   const surfaces = { surfaces: map.surfaces }
   const { track } = map
-  if (categoryOf(map) === "seasonal") {
-    const [season, year] = map.campaign.split(" ")
-    return [
-      record,
-      surfaces,
-      { season },
-      { year, thumbnail: "blurred" },
-      { track, thumbnail: "clear" },
-    ]
-  }
-  const [original, reused] = map.campaign.split(" + S")
-  const [, code, year] = original.split(" ")
-  const season = code.slice(1)
+  const { seasonLabel, yearFirst } = CATEGORY_INFO[categoryOf(map)]
+  const { year, season } = campaignParts(map)
+  const seasonHint = seasonLabel ? { season } : {}
+  const [first, second] = yearFirst
+    ? [{ year }, seasonHint]
+    : [seasonHint, { year }]
   return [
     record,
     surfaces,
-    { year },
-    {
-      season: reused ? `${season} (reused in ${reused})` : season,
-      thumbnail: "blurred",
-    },
+    first,
+    { ...second, thumbnail: "blurred" },
     { track, thumbnail: "clear" },
   ]
 }
