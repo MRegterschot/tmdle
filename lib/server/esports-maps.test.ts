@@ -12,7 +12,7 @@ it.each([
   ["TMWT", 40],
   ["TMWC", 36],
   ["Red Bull Faster", 16],
-  ["XPEVO", 15],
+  ["XPEVO", 20],
 ] as const)("lists all %s maps", (category, count) => {
   const uids = ESPORTS_CAMPAIGNS.filter(([campaign]) =>
     campaign.startsWith(`${category} `)
