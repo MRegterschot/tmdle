@@ -26,20 +26,24 @@ const sample = (x: number) => {
   b.writeInt16LE(1000, 65)
   return b
 }
-const record = (version: number) => {
+// Each recorded thing has two samples, from its start time and `gaps` apart
+const record = (version: number, gaps = [50, 50, 50], starts = [0, 0, 0]) => {
   const classes = [0x0a018000, 123]
   const parts = [Buffer.alloc(8), int(classes.length)]
   for (const id of classes)
     parts.push(int(id), Buffer.alloc(12), blob(Buffer.alloc(0)), int(0))
   parts.push(int(0), byte(1))
-  for (const classIndex of [0, 1, 0]) {
+  for (const [n, classIndex] of [0, 1, 0].entries()) {
+    const [gap, start] = [gaps[n], starts[n]]
     const rows = [sample(1 + classIndex), sample(3 + classIndex)]
     parts.push(int(classIndex), Buffer.alloc(16))
     if (version === 10) {
-      rows.forEach((row, i) => parts.push(byte(1), int(i * 50), blob(row)))
+      rows.forEach((row, i) =>
+        parts.push(byte(1), int(start + i * gap), blob(row))
+      )
       parts.push(byte(0))
     } else {
-      parts.push(int(2), int(67), int(0), int(50))
+      parts.push(int(2), int(67), int(start), int(gap))
       for (let column = 0; column < 67; column++)
         parts.push(
           byte(rows[0][column]),
@@ -166,6 +170,23 @@ describe("replay line", () => {
       surfaces: [["air", 2]],
     })
     expect(server.replayLine(file(record(10)), 5000)).toBeNull()
+  })
+
+  it("skips other cars that are only sampled every few seconds", () => {
+    const replay = file(record(10, [3000, 50, 50]))
+    expect(server.replayLine(replay, 3000)).toBeNull()
+    expect(server.replayLine(replay, 50)?.points).toHaveLength(2)
+  })
+
+  it.each([10, 11])("joins a run recorded in pieces (v%i)", (version) => {
+    // The second piece starts 50 ms after the first one ends
+    const replay = file(record(version, [50, 50, 50], [0, 0, 100]))
+    expect(server.replayLine(replay, 150)?.points).toHaveLength(4)
+  })
+
+  it("allows the recording to run on a little past the finish", () => {
+    expect(server.replayLine(file(record(10)), -100)?.points).toHaveLength(2)
+    expect(server.replayLine(file(record(10)), -500)).toBeNull()
   })
 })
 describe("guess validation", () => {

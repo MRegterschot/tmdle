@@ -1,6 +1,6 @@
-// Map UIDs of the official esports events, Red Bull Faster and XPEVO, from the
-// "Official Nadeo Comps" and "Esports Map Library" clubs. TMWT 2023's [E] variants
-// are left out: their lines match the regular maps.
+// Map UIDs of the official esports events and XPEVO, from the "Official Nadeo Comps"
+// and "Esports Map Library" clubs, and of Red Bull Faster, from its own club.
+// TMWT 2023's [E] variants are left out: their lines match the regular maps.
 export const ESPORTS_CAMPAIGNS: [campaign: string, uids: string[]][] = [
   [
     "TMGL Fall 2020",
@@ -216,6 +216,11 @@ export const ESPORTS_CAMPAIGNS: [campaign: string, uids: string[]][] = [
       "ne1uhbsWhrUBuveYEx9p08C23Dm",
       "eLEM0x9TFwpHqnjMPHoesoXTiwk",
       "SULHiiCvz0g0oIGp1uAyqkLFPoh",
+      "1b4gq3O6n6R9drMp00xiBN2TrH5",
+      "YZJf7K8plffEX9CRiiJMGkvobih",
+      "KFMQGbo1G25H2iCQbqefVl8_BAl",
+      "8mAMDvhaDeYh9W8qVUfu2z1ofjl",
+      "tzisidJOHudoB9MUyjRLtfqLRvk",
     ],
   ],
   [

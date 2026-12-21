@@ -42,9 +42,28 @@ export function replayLine(
   replay: Buffer,
   time: number
 ): { points: LinePoint[]; surfaces: SurfaceRun[]; run: Sample[] } | null {
-  const run = readVehicles(replay).find(
-    (samples) => Math.abs((samples.at(-1)?.time ?? Infinity) - time) <= 100
-  )
+  const end = (samples: Sample[]) => samples.at(-1)!.time
+  // Replays can also hold other cars, sampled only every few seconds
+  const pieces = readVehicles(replay)
+    .filter(
+      (samples) =>
+        samples.length === 1 ||
+        (samples.length > 1 &&
+          (end(samples) - samples[0].time) / (samples.length - 1) <= 100)
+    )
+    .sort((a, b) => a[0].time - b[0].time)
+  // A run is recorded in pieces when the car changes, so pieces that follow on are joined
+  const runs: Sample[][] = []
+  for (const piece of pieces) {
+    const gap = (run: Sample[]) => piece[0].time - end(run)
+    const before = runs.find((run) => gap(run) > 0 && gap(run) <= 100)
+    if (before) before.push(...piece)
+    else runs.push([...piece])
+  }
+  const run = runs
+    // Recording can go on a little past the finish
+    .filter((run) => end(run) >= time - 100 && end(run) <= time + 500)
+    .sort((a, b) => Math.abs(end(a) - time) - Math.abs(end(b) - time))[0]
   if (!run) return null
   const [start] = run
   const points = run.map((s): LinePoint => [
